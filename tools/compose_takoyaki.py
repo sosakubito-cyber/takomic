@@ -31,13 +31,15 @@ def wa_background(size=S, glow=True):
 
 
 def icon_background(size=S):
-    """App icon: a bright 紺 navy with clear white 青海波 waves (the app's pattern, lighter)."""
+    """App icon: the app's opening screen, deep 藍 indigo with faint 青海波 waves and the warm
+    heat glow of the takoyaki. (A bright navy was tried on 2026-11-27 and looked cheap.)"""
     W = base.W
-    fill = (52, 92, 180)
-    img = base.seigaiha(Image.new("RGB", (W, W), fill), (235, 242, 255), 120, scale=0.14, fill=fill, width=0.005)
+    fill = (14, 20, 41)                      # TakomicColor.ai
+    img = base.seigaiha(Image.new("RGB", (W, W), fill), (115, 148, 217), 34, scale=0.14, fill=fill, width=0.004)
     arr = np.array(img.convert("RGB"), np.float32) / 255
-    d = np.sqrt((base.xx - 0.5) ** 2 + (base.yy - 0.52) ** 2)
-    arr = arr * (1 - 0.15 * np.clip(d / 0.75, 0, 1)[..., None])
+    d = np.sqrt((base.xx - 0.5) ** 2 + (base.yy - 0.50) ** 2)
+    g = (np.clip(1 - d / 0.72, 0, 1) ** 1.3)[..., None]
+    arr = arr * (1 - 0.6 * g) + g * np.array([0.95, 0.45, 0.15]) * 0.95
     return Image.fromarray((np.clip(arr, 0, 1) * 255).astype(np.uint8)).resize((size, size), Image.LANCZOS)
 
 
