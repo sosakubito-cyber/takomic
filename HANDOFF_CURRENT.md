@@ -6,11 +6,12 @@
   - Windows：接続ごとに音声の到着を追い、pong に `rx_ms`（最後に音声を受け取ってからのミリ秒）を足した（`docs/protocol.md`）。「ping だけ」「完全な無音」をログとトレイに出す。試験 `tests/fake_phone.py flow`
   - 確認：修正後の実機で PC の CABLE Output に部屋の音が −70 dBFS 前後で届く（修正前は −180 dBFS＝完全な無音）
   - iPhone のログの読み方：Mac で `/tmp/tako_console.sh`（devicectl で `OS_ACTIVITY_DT_MODE` 付きで起動し直し、出力を読む。中身は `ssh mac cat /tmp/tako_console.sh`。Mac の /tmp なので再起動で消える）
-- **iOS 1.0.3（TestFlight ビルド 202611271938、未申請、2026-11-27）：たこ焼きで遊べるように。** 1.0.2 は審査待ち（自動公開）。1.0.2 が通ってから 1.0.3 を申請する
+- **GitHub（2026-11-27）**：README を英語（`README.md`）と日本語（`README.ja.md`）に分け、画面写真・回る GIF・図を `docs/images/` に置いた。公開に備えて**履歴を1コミットにまとめて force push**（初期コミットにあった Tailscale の機械名を消すため。ユーザー承認済み）。旧履歴の控えは Windows の `~/Backups/iphone-mic-history-2026-11-27.bundle`（git 管理外）。リポジトリはまだ**非公開**で、公開への切り替えはユーザーが自分で行う
+- **iOS 1.0.3（TestFlight、未申請、2026-11-27）：たこ焼きで遊べるように。** 1.0.2 は審査待ち（自動公開）。1.0.2 が通ってから 1.0.3 を申請する
   - 画面のたこ焼きは **SceneKit でその場で描く 3D**（`TakoyakiScene.swift`・`TakoyakiToy.swift`）。コマ送り画像169枚（6.6MB）は廃止。指でなぞると好きな向きに転がる（トラックボール）、弾くと慣性で回り正面に戻る、タップで跳ねて回る、**長押し0.6秒でマイクのオン／オフ**（金色の輪が一周したら切替。読み上げ機能はダブルタップで切替）。描画は動いているときだけ（回転60fps・鰹節の揺れ30fps・静止中は停止）。3D の読み込み（約1.5秒）は裏で行い、マイクの開始を待たせない
   - 作り方：`tools/blender_takoyaki.py --only export`（形を USD に、焼き色・ソース・凹凸を画像に焼き付け）→ `tools/export_takoyaki_model.py`（`ios/iPhoneMic/Takoyaki3D/` に書き出し）。見た目の確認は Mac で `tools/takoyaki_preview.swift`（使い方は冒頭のコメント。iPhone なしで PNG に描く）
   - 材質（同日にユーザーの「もっとおいしそうに」で調整）：ソースを黒から赤茶色へ、ふちを不規則に、生地をこんがり色に、マヨネーズを細く、青のりを多く、鰹節を薄く。串は付けない（ユーザー判断）
-  - アイコン：1個のたこ焼き＋**明るい紺（52,92,180）に白い青海波**（`tools/compose_takoyaki.py` の `icon_background`）。Windows の `takomic.ico` も同じ絵に更新済みだが、**配布中の Windows 0.2.3 の exe は旧アイコンのまま**（次の Windows 版で反映）
+  - アイコン：1個のたこ焼きを1.3倍で大きく＋**アプリの最初の画面と同じ藍の青海波と、たこ焼きの後ろのオレンジの光**（`tools/compose_takoyaki.py` の `icon_background`）。明るい紺に白い青海波も試したが「チープ」とユーザーが却下（2026-11-27）。最新 TestFlight ビルド 202611271954。Windows の `takomic.ico` も同じ絵に更新済みだが、**配布中の Windows 0.2.3 の exe は旧アイコンのまま**（次の Windows 版で反映）
 - **Bluetooth イヤホンで PC の音を聞けるようにした（iOS 1.0.2 に同梱、2026-11-27）。** マイクと「PC の音を聞く」が両方オンだと、voice processing は A2DP を使えず出力を iPhone のスピーカーに戻す。そこで出力がヘッドホン／Bluetooth（A2DP・LE・HFP）のあいだは voice processing を切る（耳で聞く音はマイクに回り込まないので PC 側に自分の音は返らない）。作り直しの前に古いエンジンの voice processing を外してから経路を読む。機器の接続／切断（routeChange の newDeviceAvailable／oldDeviceUnavailable）で 0.5 秒後に作り直す。実機（AirPods Pro）で「iPhone マイク → AirPods Pro[BluetoothA2DPOutput]、vp=false」とユーザーの耳で確認。**イヤホンを外して元に戻る経路は実機で未確認**。置き型の Bluetooth スピーカーだとマイクが拾って PC に返りうる
 - **再起動後に自動でつながらなかった件（2026-11-25）**：下の「失敗とその理由」の先頭
 - 配布：Windows 0.2.3 を takomic.shibehasu.com に公開済み（SHA-256 `BC5A3549…7133`）。iOS 1.0.2 は Bluetooth 対応を入れたビルド 202611271841 を TestFlight へアップロード（202611271648 は旧）。App Store Connect に版 1.0.2 を作成し、「新機能」を日英で保存済み。ビルドの選択と審査への提出は下の「次の一手」
