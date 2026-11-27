@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Takomic</AssemblyName>
     <RootNamespace>Takomic.Host</RootNamespace>
-    <Version>0.2.3</Version>
+    <Version>0.2.4</Version>
     <Company>Takomic contributors</Company>
     <Product>Takomic</Product>
     <Copyright>Copyright 2026 Shibehasu. Apache-2.0.</Copyright>
