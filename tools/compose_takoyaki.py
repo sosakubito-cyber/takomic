@@ -55,8 +55,8 @@ def place(bg, fg, scale=0.98, dy=0.0):
 def main(d):
     d = Path(d)
     cooked = Image.open(d / "cooked.png")
-    # The ball fills the icon: crop around it (1.3x) rather than shrinking the whole render.
-    z, cx, cy = 1.30, 513, 505
+    # Ball size as in the first icon (1.0x); 1.3x was tried on 2026-11-27 and felt too big.
+    z, cx, cy = 1.0, 513, 505
     n = int(cooked.width / z)
     big = cooked.convert("RGBA").crop((cx - n // 2, cy - n // 2, cx - n // 2 + n, cy - n // 2 + n))
     icon = icon_background().convert("RGBA")
