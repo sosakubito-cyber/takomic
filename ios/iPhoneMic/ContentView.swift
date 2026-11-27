@@ -1,0 +1,295 @@
+import SwiftUI
+
+/// One screen, no scrolling: the takoyaki is the switch; the PC and two settings sit below it,
+/// and the rarely used actions live in the menu at the top right.
+struct ContentView: View {
+    @EnvironmentObject var mic: MicStreamer
+    @State private var scanning = false
+    @State private var confirmUnpair = false
+
+    var body: some View {
+        GeometryReader { geo in
+            VStack(spacing: 0) {
+                if let host = mic.pairedHost {
+                    topBar
+                    paired(host, height: geo.size.height)
+                } else {
+                    welcome(height: geo.size.height)
+                }
+            }
+            .padding(.horizontal, 20)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+        }
+        .background(TakomicBackdrop(glow: mic.isOn ? 1 : 0.25))
+        .preferredColorScheme(.dark)
+        .sheet(isPresented: $scanning) {
+            ScannerSheet { url in
+                scanning = false
+                mic.pair(with: url)
+            }
+        }
+        .confirmationDialog("この PC との登録を解除しますか？", isPresented: $confirmUnpair, titleVisibility: .visible) {
+            Button("解除する", role: .destructive) { mic.unpair() }
+        } message: {
+            Text("もう一度使うには、PC で QR コードを出して読み取ります。")
+        }
+        .onOpenURL { url in mic.pair(with: url) }
+    }
+
+    // MARK: Top bar
+
+    private var topBar: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(verbatim: "Takomic").font(TakomicFont.mincho(22)).foregroundStyle(TakomicColor.kinari)
+            Spacer()
+            if mic.pairedHost != nil {
+                Menu {
+                    Button { scanning = true } label: { Label("別の PC につなぐ", systemImage: "qrcode.viewfinder") }
+                    Button(role: .destructive) { confirmUnpair = true } label: {
+                        Label("この PC との登録を解除", systemImage: "xmark.circle")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.body.weight(.semibold)).foregroundStyle(TakomicColor.kinari)
+                        .frame(width: 38, height: 38)
+                        .takomicGlass(cornerRadius: 19)
+                }
+                .accessibilityLabel("その他の操作")
+            }
+        }
+        .frame(height: 48)
+    }
+
+    // MARK: Paired: the takoyaki is the switch
+
+    private func paired(_ host: PairedHost, height: CGFloat) -> some View {
+        let orb = min(300, max(180, height * 0.40))
+        return VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            TakoyakiToy(active: mic.isOn, level: mic.level) { mic.isOn ? mic.stop() : mic.start() }
+                .frame(width: orb, height: orb)
+
+            statusChip.padding(.top, 2)
+            Text(headline)
+                .font(TakomicFont.mincho(25)).foregroundStyle(TakomicColor.kinari)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.top, 10)
+            (mic.isError ? Text(mic.statusText) : Text(subline))
+                .font(.footnote)
+                .foregroundStyle(mic.isError ? Color(red: 1, green: 0.62, blue: 0.6) : TakomicColor.kinari.opacity(0.68))
+                .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.8)
+                .padding(.top, 6).padding(.horizontal, 8)
+            Spacer(minLength: 10)
+            pcCard(host)
+            settingsCard.padding(.top, 10).padding(.bottom, 8)
+        }
+    }
+
+    private var statusChip: some View {
+        HStack(spacing: 7) {
+            Circle().fill(chipColor).frame(width: 7, height: 7)
+                .shadow(color: chipColor.opacity(0.8), radius: 3)
+            Text(chipText).font(.caption.weight(.bold)).tracking(1.5).foregroundStyle(TakomicColor.kinari.opacity(0.85))
+        }
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .takomicGlass(cornerRadius: 14)
+    }
+
+    private var chipColor: Color {
+        if !mic.isOn { return .gray }
+        if mic.isError { return .orange }
+        return mic.linkReady ? TakomicColor.shu : TakomicColor.kin
+    }
+
+    private var chipText: LocalizedStringKey {
+        if !mic.isOn { return "マイク オフ" }
+        if mic.isError { return "確認が必要" }
+        return mic.linkReady ? "送信中" : "接続中"
+    }
+
+    private var headline: LocalizedStringKey {
+        if !mic.isOn { return "たこ焼きを長押しして開始" }
+        return mic.linkReady ? "PC のマイクになっています" : "PC につないでいます…"
+    }
+
+    private var subline: LocalizedStringKey {
+        mic.isOn
+            ? "画面を消しても、ほかのアプリを使っても送り続けます。止めるときはもう一度長押し。"
+            : "長押しすると、この iPhone が PC のマイクになります。指でなぞると回ります。"
+    }
+
+    private func pcCard(_ host: PairedHost) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "desktopcomputer")
+                .font(.body).foregroundStyle(TakomicColor.kin)
+                .frame(width: 36, height: 36)
+                .background(TakomicColor.kin.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(host.hostName).font(.headline).foregroundStyle(TakomicColor.kinari).lineLimit(1)
+                HStack(spacing: 4) {
+                    Image(systemName: "lock.fill").font(.caption2)
+                    Text("暗号化・直接接続").font(.caption).lineLimit(1)
+                }
+                .foregroundStyle(TakomicColor.kinari.opacity(0.55))
+            }
+            Spacer(minLength: 4)
+            if mic.linkReady {
+                VStack(alignment: .trailing, spacing: 2) {
+                    metric("往復", mic.rttMs)
+                    metric("PC 側の待ち", mic.bufferMs)
+                }
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .takomicGlass()
+    }
+
+    private func metric(_ title: LocalizedStringKey, _ ms: Double?) -> some View {
+        HStack(spacing: 6) {
+            Text(title).font(.caption2).foregroundStyle(TakomicColor.kinari.opacity(0.5))
+            Text(verbatim: ms.map { "\(Int($0)) ms" } ?? "—")
+                .font(.caption.monospacedDigit().weight(.semibold)).foregroundStyle(TakomicColor.kinari)
+        }
+    }
+
+    private var settingsCard: some View {
+        VStack(spacing: 0) {
+            toggleRow("waveform", "ノイズ抑制", Text("周りの雑音を抑えます（停止中に変更）"),
+                      isOn: $mic.voiceProcessing).disabled(mic.isOn)
+            Rectangle().fill(TakomicColor.kin.opacity(0.14)).frame(height: 1).padding(.leading, 52)
+            toggleRow("bolt.fill", "開いたら自動で開始", Text("アプリを開くと、すぐ PC のマイクに"),
+                      isOn: $mic.autoStart)
+            Rectangle().fill(TakomicColor.kin.opacity(0.14)).frame(height: 1).padding(.leading, 52)
+            toggleRow(mic.listening ? "speaker.wave.2.fill" : "speaker.wave.2", "PC の音を聞く",
+                      mic.listenProblem.map { Text($0) }
+                          ?? (mic.listening ? Text("PC の音をこの iPhone で再生中") : Text("PC で鳴っている音をこの iPhone で再生")),
+                      isOn: $mic.listen, warn: mic.listenProblem != nil)
+        }
+        .takomicGlass()
+    }
+
+    private func toggleRow(_ icon: String, _ title: LocalizedStringKey, _ note: Text, isOn: Binding<Bool>,
+                           warn: Bool = false) -> some View {
+        Toggle(isOn: isOn) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.body).foregroundStyle(TakomicColor.kin).frame(width: 26)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(TakomicColor.kinari)
+                    note.font(.caption)
+                        .foregroundStyle(warn ? Color(red: 1, green: 0.62, blue: 0.6) : TakomicColor.kinari.opacity(0.55))
+                        .lineLimit(warn ? 2 : 1).minimumScaleFactor(0.85)
+                }
+            }
+        }
+        .tint(TakomicColor.shu)
+        .padding(.horizontal, 14).padding(.vertical, 10)
+    }
+
+    // MARK: Not paired: onboarding
+
+    /// First run: the name sits big over the takoyaki, the steps follow, and the one action
+    /// (add a PC) is at the bottom where the thumb reaches it.
+    private func welcome(height: CGFloat) -> some View {
+        // Everything stacks from the top with fixed gaps; the leftover space goes below the
+        // button, so the button sits where the thumb rests rather than at the very bottom.
+        let orb = min(280, max(140, height * 0.32))
+        return VStack(spacing: 0) {
+            wordmark.padding(.top, 10)
+            Spacer(minLength: 2)
+            TakoyakiOrb(active: true, level: 0.05)
+                .frame(width: orb, height: orb)
+            Text("iPhone を、PC のマイクに")
+                .font(TakomicFont.mincho(24)).foregroundStyle(TakomicColor.kinari)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Text("Windows の音声入力や Zoom など、どのアプリでもこの iPhone で話せます。")
+                .font(.footnote).foregroundStyle(TakomicColor.kinari.opacity(0.68))
+                .multilineTextAlignment(.center).padding(.horizontal, 12).padding(.top, 6)
+            stepsCard.padding(.top, 18)
+            if mic.pairingInProgress || mic.isError {
+                Text(verbatim: mic.statusText)
+                    .font(.footnote)
+                    .foregroundStyle(mic.isError ? Color(red: 1, green: 0.62, blue: 0.6) : TakomicColor.kinari.opacity(0.75))
+                    .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.85)
+                    .padding(.top, 10)
+            }
+            Button { scanning = true } label: { Label("PC を追加（QR コードを読む）", systemImage: "qrcode.viewfinder") }
+                .buttonStyle(TakomicPrimaryButtonStyle())
+                .disabled(mic.pairingInProgress)
+                .padding(.top, 14)
+            Spacer(minLength: 8)
+        }
+    }
+
+    /// The name, centred and large: Mincho "Takomic" between gold rules, its kana above.
+    private var wordmark: some View {
+        VStack(spacing: 2) {
+            Text(verbatim: "タコマイク")
+                .font(TakomicFont.mincho(12)).tracking(7).foregroundStyle(TakomicColor.kin)
+            HStack(spacing: 14) {
+                Rectangle().fill(TakomicColor.kin.opacity(0.7)).frame(width: 28, height: 1)
+                Text(verbatim: "Takomic")
+                    .font(TakomicFont.mincho(44)).foregroundStyle(TakomicColor.kinari)
+                    .shadow(color: TakomicColor.shu.opacity(0.35), radius: 12)
+                Rectangle().fill(TakomicColor.kin.opacity(0.7)).frame(width: 28, height: 1)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "Takomic"))
+    }
+
+    private var stepsCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("はじめかた").font(TakomicFont.mincho(13)).tracking(2).foregroundStyle(TakomicColor.kin)
+            step("一", "PC に Takomic を入れる", "Windows 版を開くと QR コードが出ます")
+            step("二", "QR コードを読む", "下のボタンか、iPhone のカメラで")
+            step("三", "話す", "たこ焼きを長押しして、PC で音声入力（Win + H）など")
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .takomicGlass()
+    }
+
+    private func step(_ n: LocalizedStringKey, _ title: LocalizedStringKey, _ body: LocalizedStringKey) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Text(n).font(TakomicFont.mincho(14)).foregroundStyle(TakomicColor.kinari)
+                .frame(width: 28, height: 28)
+                .background(TakomicColor.shuGradient, in: Circle())
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(TakomicColor.kinari)
+                Text(body).font(.caption).foregroundStyle(TakomicColor.kinari.opacity(0.6))
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }
+        }
+    }
+}
+
+private struct ScannerSheet: View {
+    var onCode: (URL) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                TakomicColor.ink.ignoresSafeArea()
+                if QRScannerView.isAvailable {
+                    QRScannerView(onCode: onCode).ignoresSafeArea()
+                    VStack {
+                        Spacer()
+                        Text("PC の画面に出ている QR コードを枠に入れてください")
+                            .font(.footnote.weight(.semibold)).foregroundStyle(TakomicColor.kinari)
+                            .padding(.horizontal, 16).padding(.vertical, 10)
+                            .takomicGlass(cornerRadius: 16)
+                            .padding(.bottom, 40)
+                    }
+                } else {
+                    Text("この iPhone ではアプリ内の読み取りが使えません。\n標準のカメラアプリで QR コードを読み取ってください。")
+                        .multilineTextAlignment(.center).foregroundStyle(TakomicColor.kinari).padding()
+                }
+            }
+            .navigationTitle("QR コードを読み取る")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("閉じる") { dismiss() } } }
+        }
+        .preferredColorScheme(.dark)
+    }
+}

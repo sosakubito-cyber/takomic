@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="iPhone Mic">
+<title>iPhone Mic</title>
+<style>
+  :root { --bg:#f6f6f4; --fg:#1d1d1f; --muted:#6e6e73; --card:#fff; --accent:#0a7c4a; --warn:#b42318; --bar:#d9d9d6; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111; --fg:#f2f2f2; --muted:#9a9a9f; --card:#1c1c1e; --accent:#30d158; --warn:#ff6961; --bar:#333; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 -apple-system, system-ui, sans-serif;
+         min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:24px 16px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 24px; font-size:14px; text-align:center; }
+  button#main { width:220px; height:220px; border-radius:50%; border:0; font-size:22px; font-weight:600;
+         background:var(--card); color:var(--fg); box-shadow:0 2px 12px rgba(0,0,0,.12); }
+  button#main.on { background:var(--accent); color:#fff; }
+  .meter { width:260px; height:10px; background:var(--bar); border-radius:5px; overflow:hidden; margin:28px 0 8px; }
+  .meter > div { height:100%; width:0; background:var(--accent); transition:width .08s; }
+  #status { font-size:15px; min-height:1.5em; text-align:center; }
+  #status.err { color:var(--warn); }
+  #detail { color:var(--muted); font-size:12px; margin-top:6px; font-variant-numeric:tabular-nums; }
+  .tips { color:var(--muted); font-size:13px; max-width:360px; margin-top:32px; }
+</style>
+</head>
+<body>
+  <h1>iPhone Mic</h1>
+  <p class="sub">この画面を開いたまま話すと、Windows のマイク<br>（CABLE Output）に音が届きます</p>
+  <button id="main">開始</button>
+  <div class="meter"><div id="level"></div></div>
+  <div id="status">待機中</div>
+  <div id="detail"></div>
+  <div class="tips">
+    ・画面を消したり、Safari を閉じたりすると止まります（画面は自動で消えないようにしています）。<br>
+    ・もう一度押すと一時停止します。
+  </div>
+
+<script>
+const WORKLET = `
+class PcmSender extends AudioWorkletProcessor {
+  constructor() { super(); this.chunk = new Int16Array(960); this.n = 0; this.peak = 0; this.blocks = 0; }
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    if (!ch) return true;
+    for (let i = 0; i < ch.length; i++) {
+      let s = ch[i]; if (s > 1) s = 1; else if (s < -1) s = -1;
+      const a = s < 0 ? -s : s; if (a > this.peak) this.peak = a;
+      this.chunk[this.n++] = s * 32767;
+      if (this.n === this.chunk.length) {
+        this.port.postMessage({ pcm: this.chunk.buffer }, [this.chunk.buffer]);
+        this.chunk = new Int16Array(960); this.n = 0;
+      }
+    }
+    if (++this.blocks % 8 === 0) { this.port.postMessage({ peak: this.peak }); this.peak = 0; }
+    return true;
+  }
+}
+registerProcessor('pcm-sender', PcmSender);`;
+
+const $ = (id) => document.getElementById(id);
+const btn = $('main'), statusEl = $('status'), detail = $('detail'), level = $('level');
+let ctx, stream, node, ws, wakeLock, running = false, retry = 0, pingTimer, rtt = null;
+
+function setStatus(text, err = false) { statusEl.textContent = text; statusEl.className = err ? 'err' : ''; }
+
+function connect() {
+  const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
+  ws = new WebSocket(url);
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => {
+    retry = 0;
+    ws.send(JSON.stringify({ type: 'hello', sampleRate: ctx.sampleRate }));
+    setStatus('送信中');
+    clearInterval(pingTimer);
+    pingTimer = setInterval(() => ws.readyState === 1 && ws.send(JSON.stringify({ type: 'ping', t: performance.now() })), 2000);
+  };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'pong') { rtt = performance.now() - m.t; detail.textContent = `往復 ${rtt.toFixed(0)} ms ／ PC側バッファ ${m.buffer_ms} ms ／ ${ctx.sampleRate} Hz`; }
+    if (m.type === 'error' && m.message === 'busy') setStatus('別の端末が接続中です', true);
+  };
+  ws.onclose = () => {
+    clearInterval(pingTimer);
+    if (!running) return;
+    setStatus('PC に再接続しています…', true);
+    setTimeout(() => running && connect(), Math.min(5000, 500 * 2 ** retry++));
+  };
+}
+
+async function requestWakeLock() {
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
+}
+
+async function start() {
+  setStatus('マイクを準備中…');
+  stream = await navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+  });
+  ctx = new AudioContext();
+  const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
+  await ctx.audioWorklet.addModule(url);
+  node = new AudioWorkletNode(ctx, 'pcm-sender');
+  node.port.onmessage = (e) => {
+    if (e.data.pcm) { if (ws && ws.readyState === 1 && ws.bufferedAmount < 64000) ws.send(e.data.pcm); }
+    else level.style.width = Math.min(100, Math.sqrt(e.data.peak) * 100) + '%';
+  };
+  const mute = ctx.createGain(); mute.gain.value = 0;
+  ctx.createMediaStreamSource(stream).connect(node).connect(mute).connect(ctx.destination);
+  stream.getAudioTracks()[0].addEventListener('ended', () => { if (running) { stop(); setStatus('マイクが止まりました。もう一度押してください', true); } });
+  running = true;
+  btn.textContent = '停止'; btn.classList.add('on');
+  await requestWakeLock();
+  connect();
+}
+
+function stop() {
+  running = false;
+  clearInterval(pingTimer);
+  try { ws && ws.close(); } catch (_) {}
+  try { stream && stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+  try { ctx && ctx.close(); } catch (_) {}
+  try { wakeLock && wakeLock.release(); } catch (_) {}
+  btn.textContent = '開始'; btn.classList.remove('on');
+  level.style.width = '0'; detail.textContent = '';
+  setStatus('一時停止中');
+}
+
+btn.addEventListener('click', async () => {
+  if (running) { stop(); return; }
+  try { await start(); }
+  catch (e) { stop(); setStatus('開始できませんでした: ' + (e.message || e.name), true); }
+});
+
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !running) return;
+  await requestWakeLock();
+  if (ctx && ctx.state !== 'running') { try { await ctx.resume(); } catch (_) {} }
+  if (!ws || ws.readyState > 1) connect();
+});
+
+if (!window.isSecureContext) setStatus('https の URL で開いてください', true);
+</script>
+</body>
+</html>

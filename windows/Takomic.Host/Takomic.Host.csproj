@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Takomic</AssemblyName>
+    <RootNamespace>Takomic.Host</RootNamespace>
+    <Version>0.2.3</Version>
+    <Company>Takomic contributors</Company>
+    <Product>Takomic</Product>
+    <Copyright>Copyright 2026 Shibehasu. Apache-2.0.</Copyright>
+    <ApplicationIcon>takomic.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="takomic.ico" />
+  </ItemGroup>
+
+</Project>

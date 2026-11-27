@@ -1,0 +1,706 @@
+{
+  "sourceLanguage": "ja",
+  "strings": {
+    "PC で鳴っている音をこの iPhone で再生": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play what the PC is playing on this iPhone"
+          }
+        }
+      }
+    },
+    "PC との登録を解除しました": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unpaired from the PC"
+          }
+        }
+      }
+    },
+    "PC に Takomic を入れる": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install Takomic on your PC"
+          }
+        }
+      }
+    },
+    "PC につないでいます…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to the PC…"
+          }
+        }
+      }
+    },
+    "PC に再接続しています…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnecting to the PC…"
+          }
+        }
+      }
+    },
+    "PC に届きませんでした。同じ Wi-Fi につながっているか、PC の Takomic が動いているか、iPhone の「設定 → プライバシーとセキュリティ → ローカルネットワーク」で Takomic がオンかを確かめてください": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't reach the PC. Check that both are on the same Wi-Fi, that Takomic is running on the PC, and that Takomic is on in Settings → Privacy & Security → Local Network"
+          }
+        }
+      }
+    },
+    "PC に接続中…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to the PC…"
+          }
+        }
+      }
+    },
+    "PC のマイクになっています": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're the PC's microphone"
+          }
+        }
+      }
+    },
+    "PC の画面に出ている QR コードを枠に入れてください": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point at the QR code shown on the PC"
+          }
+        }
+      }
+    },
+    "PC の鍵が QR コードと一致しませんでした。別の機器に接続した可能性があります。PC で新しい QR コードを出してやり直してください": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PC's key didn't match the QR code — this may be a different device. Show a new QR code on the PC and try again"
+          }
+        }
+      }
+    },
+    "PC の音の出力先が CABLE Input です。Windows でスピーカーに戻してください": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PC's output is set to CABLE Input. Switch it back to your speakers in Windows"
+          }
+        }
+      }
+    },
+    "PC の音をこの iPhone で再生中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playing the PC's sound on this iPhone"
+          }
+        }
+      }
+    },
+    "PC の音を再生中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playing the PC's sound"
+          }
+        }
+      }
+    },
+    "PC の音を取り込めませんでした": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't capture the PC's sound"
+          }
+        }
+      }
+    },
+    "PC の音を聞く": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hear the PC"
+          }
+        }
+      }
+    },
+    "PC を追加（QR コードを読む）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a PC (scan QR code)"
+          }
+        }
+      }
+    },
+    "PC 側の待ち": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC buffer"
+          }
+        }
+      }
+    },
+    "QR コードの期限が切れているか、すでに使われています。PC で新しい QR コードを出してください": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This QR code has expired or was already used. Show a new one on the PC"
+          }
+        }
+      }
+    },
+    "QR コードを読み取る": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan QR Code"
+          }
+        }
+      }
+    },
+    "QR コードを読む": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan the QR code"
+          }
+        }
+      }
+    },
+    "Takomic の QR コードではないようです": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This doesn't look like a Takomic QR code"
+          }
+        }
+      }
+    },
+    "Takomic のマイクが止まっています": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Takomic's microphone has stopped"
+          }
+        }
+      }
+    },
+    "Windows の音声入力や Zoom など、どのアプリでもこの iPhone で話せます。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Talk through this iPhone in any Windows app — voice typing, Zoom and more."
+          }
+        }
+      }
+    },
+    "Windows 版を開くと QR コードが出ます": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Windows app shows a QR code"
+          }
+        }
+      }
+    },
+    "iPhone を、PC のマイクに": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your iPhone, your PC's mic"
+          }
+        }
+      }
+    },
+    "「%@」での登録が解除されています。PC で QR コードを出して、もう一度つないでください": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This iPhone was removed on “%@”. Show the QR code on the PC and pair again"
+          }
+        }
+      }
+    },
+    "「%@」とつないでいます…\n「ローカルネットワーク」の許可を求められたら「許可」を押してください": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to “%@”…\nIf asked for Local Network access, tap Allow"
+          }
+        }
+      }
+    },
+    "「%@」とつながりました": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected to “%@”"
+          }
+        }
+      }
+    },
+    "「%@」に接続中…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to “%@”…"
+          }
+        }
+      }
+    },
+    "「%@」を探しています…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for “%@”…"
+          }
+        }
+      }
+    },
+    "この PC との登録を解除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unpair this PC"
+          }
+        }
+      }
+    },
+    "この PC との登録を解除しますか？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unpair this PC?"
+          }
+        }
+      }
+    },
+    "この iPhone ではアプリ内の読み取りが使えません。\n標準のカメラアプリで QR コードを読み取ってください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In-app scanning isn't available on this iPhone.\nScan the QR code with the Camera app."
+          }
+        }
+      }
+    },
+    "その他の操作": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More actions"
+          }
+        }
+      }
+    },
+    "たこ焼きを長押しして、PC で音声入力（Win + H）など": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press and hold the takoyaki, then use voice typing (Win + H) on the PC"
+          }
+        }
+      }
+    },
+    "たこ焼きを長押しして開始": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press and hold the takoyaki to start"
+          }
+        }
+      }
+    },
+    "はじめかた": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GETTING STARTED"
+          }
+        }
+      }
+    },
+    "もう一度使うには、PC で QR コードを出して読み取ります。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To use it again, show the QR code on the PC and scan it."
+          }
+        }
+      }
+    },
+    "アプリを開くと、すぐ PC のマイクに": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Becomes the PC's mic as soon as you open the app"
+          }
+        }
+      }
+    },
+    "タップするとマイクを再開します": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to restart the microphone"
+          }
+        }
+      }
+    },
+    "ノイズ抑制": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noise suppression"
+          }
+        }
+      }
+    },
+    "マイク オフ": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mic off"
+          }
+        }
+      }
+    },
+    "マイクが使えません": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The microphone isn't available"
+          }
+        }
+      }
+    },
+    "マイクの使用が許可されていません（設定 → Takomic）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone access is off (Settings → Takomic)"
+          }
+        }
+      }
+    },
+    "マイクを停止": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop the microphone"
+          }
+        }
+      }
+    },
+    "マイクを再開できません（他のアプリが使用中かもしれません）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't restart the microphone (another app may be using it)"
+          }
+        }
+      }
+    },
+    "マイクを開始": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start the microphone"
+          }
+        }
+      }
+    },
+    "一": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1"
+          }
+        }
+      }
+    },
+    "三": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3"
+          }
+        }
+      }
+    },
+    "下のボタンか、iPhone のカメラで": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With the button below or the Camera app"
+          }
+        }
+      }
+    },
+    "二": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2"
+          }
+        }
+      }
+    },
+    "他のアプリがマイクを使用中（終わったら自動で再開します）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another app is using the microphone (resumes automatically when it's done)"
+          }
+        }
+      }
+    },
+    "他のアプリが音声を使用中（終わったら自動で再開します）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another app is using audio (resumes automatically when it's done)"
+          }
+        }
+      }
+    },
+    "停止中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped"
+          }
+        }
+      }
+    },
+    "別の PC につなぐ": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to another PC"
+          }
+        }
+      }
+    },
+    "別のスマホが送信中です（そちらが止まると自動で切り替わります）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another phone is sending (switches over automatically when it stops)"
+          }
+        }
+      }
+    },
+    "周りの雑音を抑えます（停止中に変更）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reduces background noise (change while stopped)"
+          }
+        }
+      }
+    },
+    "往復": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Round trip"
+          }
+        }
+      }
+    },
+    "待機中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idle"
+          }
+        }
+      }
+    },
+    "接続中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting"
+          }
+        }
+      }
+    },
+    "暗号化・直接接続": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encrypted, direct connection"
+          }
+        }
+      }
+    },
+    "画面を消しても、ほかのアプリを使っても送り続けます。止めるときはもう一度長押し。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keeps sending with the screen off or in other apps. Press and hold again to stop."
+          }
+        }
+      }
+    },
+    "確認が必要": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs attention"
+          }
+        }
+      }
+    },
+    "解除する": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unpair"
+          }
+        }
+      }
+    },
+    "話す": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Talk"
+          }
+        }
+      }
+    },
+    "送信中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending"
+          }
+        }
+      }
+    },
+    "長押しすると、この iPhone が PC のマイクになります。指でなぞると回ります。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press and hold to make this iPhone your PC's microphone. Swipe to spin it."
+          }
+        }
+      }
+    },
+    "閉じる": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
+    },
+    "開いたら自動で開始": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start when opened"
+          }
+        }
+      }
+    },
+    "音を再生できません。しばらくして自動で再試行します": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't play sound. Retrying shortly"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -1,0 +1,12 @@
+Takomic
+Copyright 2026 Shibehasu
+
+This product includes software developed by the Takomic contributors
+and is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party components
+----------------------
+VB-CABLE Virtual Audio Device (not included in this repository; installed
+separately or bundled AS IS with release installers)
+  Origin: www.vb-cable.com
+  VB-CABLE is a donationware, all participations are welcome.

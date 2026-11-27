@@ -1,0 +1,166 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace Takomic.Host;
+
+internal sealed class PairedDevice
+{
+    public string DeviceId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string SecretSha256 { get; set; } = "";
+    public DateTime PairedAt { get; set; }
+    public DateTime? LastSeen { get; set; }
+}
+
+internal sealed class HostState
+{
+    public string HostId { get; set; } = Guid.NewGuid().ToString();
+    public int Port { get; set; } = 53800;
+    public List<PairedDevice> Devices { get; set; } = new();
+}
+
+/// <summary>Paired devices and one-time pairing tokens. Only hashes of device secrets are stored.</summary>
+internal sealed class PairingStore
+{
+    private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
+    private readonly object _gate = new();
+    private readonly HostState _state;
+    private string? _token;
+    private DateTime _tokenExpires;
+
+    public event Action? Changed;
+
+    public PairingStore()
+    {
+        HostState? s = null;
+        try
+        {
+            if (File.Exists(Paths.State))
+            {
+                s = JsonSerializer.Deserialize<HostState>(File.ReadAllText(Paths.State));
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Error($"could not read state.json: {e.Message}");
+        }
+        _state = s ?? new HostState();
+        Save();
+    }
+
+    public string HostId => _state.HostId;
+    public int Port => _state.Port;
+
+    public IReadOnlyList<PairedDevice> Devices
+    {
+        get { lock (_gate) { return _state.Devices.Select(Clone).ToList(); } }
+    }
+
+    /// <summary>Creates a fresh single-use token valid for 5 minutes (invalidates any previous one).</summary>
+    public string NewToken(out DateTime expires)
+    {
+        lock (_gate)
+        {
+            _token = Base64Url(RandomNumberGenerator.GetBytes(16));
+            _tokenExpires = DateTime.UtcNow.AddMinutes(5);
+            expires = _tokenExpires;
+            return _token;
+        }
+    }
+
+    public void CancelToken()
+    {
+        lock (_gate) { _token = null; }
+    }
+
+    /// <summary>Consumes the token and registers the device. Returns the device secret, or null.</summary>
+    public string? TryPair(string token, string deviceId, string deviceName)
+    {
+        string secret;
+        lock (_gate)
+        {
+            var ok = _token != null && DateTime.UtcNow < _tokenExpires &&
+                     CryptographicOperations.FixedTimeEquals(
+                         System.Text.Encoding.UTF8.GetBytes(_token), System.Text.Encoding.UTF8.GetBytes(token));
+            if (!ok || string.IsNullOrWhiteSpace(deviceId))
+            {
+                return null;
+            }
+            _token = null; // single use
+            secret = Base64Url(RandomNumberGenerator.GetBytes(32));
+            _state.Devices.RemoveAll(d => d.DeviceId == deviceId);
+            _state.Devices.Add(new PairedDevice
+            {
+                DeviceId = deviceId,
+                Name = string.IsNullOrWhiteSpace(deviceName) ? L.T("スマホ") : deviceName.Trim()[..Math.Min(64, deviceName.Trim().Length)],
+                SecretSha256 = Hash(secret),
+                PairedAt = DateTime.Now,
+            });
+            Save();
+        }
+        Changed?.Invoke();
+        return secret;
+    }
+
+    public PairedDevice? Authenticate(string deviceId, string secret)
+    {
+        lock (_gate)
+        {
+            var d = _state.Devices.FirstOrDefault(x => x.DeviceId == deviceId);
+            if (d == null)
+            {
+                return null;
+            }
+            var ok = CryptographicOperations.FixedTimeEquals(
+                Convert.FromHexString(d.SecretSha256), Convert.FromHexString(Hash(secret)));
+            if (!ok)
+            {
+                return null;
+            }
+            d.LastSeen = DateTime.Now;
+            Save();
+            return Clone(d);
+        }
+    }
+
+    public void Remove(string deviceId)
+    {
+        lock (_gate)
+        {
+            _state.Devices.RemoveAll(d => d.DeviceId == deviceId);
+            Save();
+        }
+        Changed?.Invoke();
+    }
+
+    public void SetPort(int port)
+    {
+        lock (_gate) { _state.Port = port; Save(); }
+    }
+
+    private void Save()
+    {
+        try
+        {
+            var tmp = Paths.State + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(_state, JsonOpts));
+            File.Move(tmp, Paths.State, overwrite: true);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"could not save state.json: {e.Message}");
+        }
+    }
+
+    private static string Hash(string s) =>
+        Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(s)));
+
+    private static string Base64Url(byte[] b) =>
+        Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    private static PairedDevice Clone(PairedDevice d) => new()
+    {
+        DeviceId = d.DeviceId, Name = d.Name, SecretSha256 = d.SecretSha256,
+        PairedAt = d.PairedAt, LastSeen = d.LastSeen,
+    };
+}
