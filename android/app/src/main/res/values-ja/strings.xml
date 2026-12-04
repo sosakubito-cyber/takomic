@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="st_idle">待機中</string>
+    <string name="st_stopped">停止中</string>
+    <string name="st_not_takomic_qr">Takomic の QR コードではないようです</string>
+    <string name="st_pairing">「%1$s」とつないでいます…</string>
+    <string name="st_pin_mismatch">PC の鍵が QR コードと一致しませんでした。別の機器に接続した可能性があります。PC で新しい QR コードを出してやり直してください</string>
+    <string name="st_pair_unreachable">PC に届きませんでした。同じ Wi-Fi につながっているか、PC の Takomic が動いているかを確かめてください</string>
+    <string name="st_paired">「%1$s」とつながりました</string>
+    <string name="st_bad_token">QR コードの期限が切れているか、すでに使われています。PC で新しい QR コードを出してください</string>
+    <string name="st_removed_named">「%1$s」の登録を解除しました</string>
+    <string name="st_unpaired_all">PC との登録を解除しました</string>
+    <string name="st_switched">「%1$s」に切り替えました</string>
+    <string name="st_mic_denied">マイクの使用が許可されていません（設定 → アプリ → Takomic → 権限）</string>
+    <string name="st_mic_cant_start">マイクを開始できません（他のアプリが使用中かもしれません）</string>
+    <string name="st_cant_play">音を再生できません。しばらくして自動で再試行します</string>
+    <string name="st_connecting_named">「%1$s」に接続中…</string>
+    <string name="st_unpaired_by_pc">「%1$s」での登録が解除されています。PC で QR コードを出して、もう一度つないでください</string>
+    <string name="st_busy">別のスマホが送信中です（そちらが止まると自動で切り替わります）</string>
+    <string name="st_reconnecting">PC に再接続しています…</string>
+    <string name="st_looking_for">「%1$s」を探しています…</string>
+    <string name="st_sending">送信中</string>
+    <string name="st_playing_pc">PC の音を再生中</string>
+    <string name="st_connecting">PC に接続中…</string>
+    <string name="st_mic_in_use">他のアプリがマイクを使用中（終わったら自動で再開します）</string>
+    <string name="listen_cable">PC の音の出力先が CABLE Input です。Windows でスピーカーに戻してください</string>
+    <string name="listen_failed">PC の音を取り込めませんでした</string>
+
+    <string name="more_actions">その他の操作</string>
+    <string name="chip_off">マイク オフ</string>
+    <string name="chip_attention">確認が必要</string>
+    <string name="chip_sending">送信中</string>
+    <string name="chip_connecting">接続中</string>
+    <string name="headline_off">たこ焼きを長押しして開始</string>
+    <string name="headline_on">PC のマイクになっています</string>
+    <string name="headline_connecting">PC につないでいます…</string>
+    <string name="subline_on">画面を消しても、ほかのアプリを使っても送り続けます。止めるときはもう一度長押し。</string>
+    <string name="subline_off">長押しすると、このスマホが PC のマイクになります。指でなぞると回ります。</string>
+    <string name="encrypted_direct">暗号化・直接接続</string>
+    <string name="round_trip">往復</string>
+    <string name="pc_buffer">PC 側の待ち</string>
+    <string name="switch_pc_hint">つなぐ PC を切り替えます</string>
+    <string name="noise_suppression">ノイズ抑制</string>
+    <string name="noise_suppression_note">周りの雑音を抑えます（停止中に変更）</string>
+    <string name="auto_start">開いたら自動で開始</string>
+    <string name="auto_start_note">アプリを開くと、すぐ PC のマイクに</string>
+    <string name="hear_pc">PC の音を聞く</string>
+    <string name="hear_pc_note">PC で鳴っている音をこのスマホで再生</string>
+    <string name="hear_pc_playing">PC の音をこのスマホで再生中</string>
+    <string name="test_tone">マイクの代わりに試験音（デバッグ）</string>
+    <string name="test_tone_note">エミュレーター用：小さな 440 Hz の音を送ります</string>
+    <string name="mic_start">マイクを開始</string>
+    <string name="mic_stop">マイクを停止</string>
+    <string name="mic_switch_label">マイク</string>
+    <string name="state_on">オン</string>
+    <string name="state_off">オフ</string>
+
+    <string name="menu_invite">別のスマホを追加（QR を表示）</string>
+    <string name="menu_add_pc">PC を追加（QR コードを読む）</string>
+    <string name="menu_unpair">この PC との登録を解除</string>
+    <string name="pcs_title">つなぐ PC</string>
+    <string name="in_use">使用中</string>
+    <string name="remove_named">「%1$s」の登録を解除</string>
+    <string name="confirm_unpair_title">この PC との登録を解除しますか？</string>
+    <string name="confirm_forget_title">「%1$s」の登録を解除しますか？</string>
+    <string name="confirm_unpair_body">もう一度使うには、PC で QR コードを出して読み取ります。</string>
+    <string name="unpair">解除する</string>
+    <string name="cancel">キャンセル</string>
+    <string name="close">閉じる</string>
+
+    <string name="welcome_title">スマホを、PC のマイクに</string>
+    <string name="welcome_body">Windows の音声入力や Zoom など、どのアプリでもこのスマホで話せます。</string>
+    <string name="getting_started">はじめかた</string>
+    <string name="step1_title">PC に Takomic を入れる</string>
+    <string name="step1_body">Windows 版を開くと QR コードが出ます</string>
+    <string name="step2_title">QR コードを読む</string>
+    <string name="step2_body">下のボタンから</string>
+    <string name="step3_title">話す</string>
+    <string name="step3_body">たこ焼きを長押しして、PC で音声入力（Win + H）など</string>
+    <string name="add_pc_button">PC を追加（QR コードを読む）</string>
+
+    <string name="scan_title">QR コードを読み取る</string>
+    <string name="scan_hint">PC（または登録済みのスマホ）に出ている QR コードを枠に入れてください</string>
+    <string name="scan_no_camera">カメラの使用が許可されていません。設定 → アプリ → Takomic → 権限 で許可してください。</string>
+
+    <string name="invite_title">別のスマホを追加</string>
+    <string name="invite_loading">PC から QR コードを受け取っています…</string>
+    <string name="invite_body">新しいスマホに Takomic を入れて（iPhone は App Store、Android は GitHub から）、「PC を追加」でこの QR コードを読み取ってください。</string>
+    <string name="invite_qr_label">ペアリング用の QR コード</string>
+    <string name="invite_valid">あと %1$d:%2$02d 有効です（1台だけ追加できます）</string>
+    <string name="invite_expired">期限が切れました</string>
+    <string name="invite_wifi">新しいスマホも、PC と同じ Wi-Fi につないでおきます。</string>
+    <string name="invite_new">新しい QR コードにする</string>
+    <string name="invite_retry">もう一度</string>
+    <string name="invite_err_unpaired">このスマホは PC から登録を解除されています。PC で QR コードを出して、つなぎ直してください。</string>
+    <string name="invite_err_old">PC の Takomic が古いため、この機能が使えません。PC の Takomic を新しくしてください（0.2.5 以降）。PC のトレイのメニュー「スマホをつなぐ」でも追加できます。</string>
+    <string name="invite_err_unreachable">PC に届きませんでした。PC の Takomic が動いていて、同じ Wi-Fi につながっているか確かめてください。</string>
+
+    <string name="notif_channel">マイク</string>
+    <string name="notif_channel_desc">Takomic が PC に音を送っているあいだ表示します</string>
+    <string name="notif_sending">「%1$s」に送信中</string>
+    <string name="notif_listening">「%1$s」の音を再生中</string>
+    <string name="notif_stop">停止</string>
+</resources>

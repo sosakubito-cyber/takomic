@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Takomic</string>
+    <string name="kana_name" translatable="false">タコマイク</string>
+
+    <!-- Status lines (MicStreamer on iOS) -->
+    <string name="st_idle">Idle</string>
+    <string name="st_stopped">Stopped</string>
+    <string name="st_not_takomic_qr">This doesn\'t look like a Takomic QR code</string>
+    <string name="st_pairing">Connecting to “%1$s”…</string>
+    <string name="st_pin_mismatch">The PC\'s key didn\'t match the QR code. This may be a different device. Show a new QR code on the PC and try again</string>
+    <string name="st_pair_unreachable">Couldn\'t reach the PC. Check that both are on the same Wi-Fi and that Takomic is running on the PC</string>
+    <string name="st_paired">Connected to “%1$s”</string>
+    <string name="st_bad_token">This QR code has expired or was already used. Show a new one on the PC</string>
+    <string name="st_removed_named">Removed “%1$s”</string>
+    <string name="st_unpaired_all">Unpaired from the PC</string>
+    <string name="st_switched">Switched to “%1$s”</string>
+    <string name="st_mic_denied">Microphone access is off (Settings → Apps → Takomic → Permissions)</string>
+    <string name="st_mic_cant_start">Can\'t start the microphone (another app may be using it)</string>
+    <string name="st_cant_play">Can\'t play sound. Retrying shortly</string>
+    <string name="st_connecting_named">Connecting to “%1$s”…</string>
+    <string name="st_unpaired_by_pc">This phone was removed on “%1$s”. Show the QR code on the PC and pair again</string>
+    <string name="st_busy">Another phone is sending (switches over automatically when it stops)</string>
+    <string name="st_reconnecting">Reconnecting to the PC…</string>
+    <string name="st_looking_for">Looking for “%1$s”…</string>
+    <string name="st_sending">Sending</string>
+    <string name="st_playing_pc">Playing the PC\'s sound</string>
+    <string name="st_connecting">Connecting to the PC…</string>
+    <string name="st_mic_in_use">Another app is using the microphone (resumes automatically when it\'s done)</string>
+    <string name="listen_cable">The PC\'s output is set to CABLE Input. Switch it back to your speakers in Windows</string>
+    <string name="listen_failed">Couldn\'t capture the PC\'s sound</string>
+
+    <!-- Main screen -->
+    <string name="more_actions">More actions</string>
+    <string name="chip_off">Mic off</string>
+    <string name="chip_attention">Needs attention</string>
+    <string name="chip_sending">Sending</string>
+    <string name="chip_connecting">Connecting</string>
+    <string name="headline_off">Press and hold the takoyaki to start</string>
+    <string name="headline_on">You\'re the PC\'s microphone</string>
+    <string name="headline_connecting">Connecting to the PC…</string>
+    <string name="subline_on">Keeps sending with the screen off or in other apps. Press and hold again to stop.</string>
+    <string name="subline_off">Press and hold to make this phone your PC\'s microphone. Swipe to spin it.</string>
+    <string name="encrypted_direct">Encrypted, direct connection</string>
+    <string name="round_trip">Round trip</string>
+    <string name="pc_buffer">PC buffer</string>
+    <string name="switch_pc_hint">Switches to another PC</string>
+    <string name="noise_suppression">Noise suppression</string>
+    <string name="noise_suppression_note">Reduces background noise (change while stopped)</string>
+    <string name="auto_start">Start when opened</string>
+    <string name="auto_start_note">Becomes the PC\'s mic as soon as you open the app</string>
+    <string name="hear_pc">Hear the PC</string>
+    <string name="hear_pc_note">Play what the PC is playing on this phone</string>
+    <string name="hear_pc_playing">Playing the PC\'s sound on this phone</string>
+    <string name="test_tone">Test tone instead of the mic (debug)</string>
+    <string name="test_tone_note">For the emulator: sends a quiet 440 Hz tone</string>
+    <string name="mic_start">Start the microphone</string>
+    <string name="mic_stop">Stop the microphone</string>
+    <string name="mic_switch_label">Microphone</string>
+    <string name="state_on">On</string>
+    <string name="state_off">Off</string>
+
+    <!-- Menus -->
+    <string name="menu_invite">Add another phone (show QR code)</string>
+    <string name="menu_add_pc">Add a PC (scan QR code)</string>
+    <string name="menu_unpair">Unpair this PC</string>
+    <string name="pcs_title">PC TO USE</string>
+    <string name="in_use">In use</string>
+    <string name="remove_named">Remove “%1$s”</string>
+    <string name="confirm_unpair_title">Unpair this PC?</string>
+    <string name="confirm_forget_title">Remove “%1$s”?</string>
+    <string name="confirm_unpair_body">To use it again, show the QR code on the PC and scan it.</string>
+    <string name="unpair">Unpair</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+
+    <!-- Welcome -->
+    <string name="welcome_title">Your phone, your PC\'s mic</string>
+    <string name="welcome_body">Talk through this phone in any Windows app: voice typing, Zoom and more.</string>
+    <string name="getting_started">GETTING STARTED</string>
+    <string name="step1_title">Install Takomic on your PC</string>
+    <string name="step1_body">The Windows app shows a QR code</string>
+    <string name="step2_title">Scan the QR code</string>
+    <string name="step2_body">With the button below</string>
+    <string name="step3_title">Talk</string>
+    <string name="step3_body">Press and hold the takoyaki, then use voice typing (Win + H) on the PC</string>
+    <string name="add_pc_button">Add a PC (scan QR code)</string>
+
+    <!-- Scanner -->
+    <string name="scan_title">Scan QR Code</string>
+    <string name="scan_hint">Point at the QR code shown on the PC (or on a phone that is already paired)</string>
+    <string name="scan_no_camera">Camera access is off. Allow it in Settings → Apps → Takomic → Permissions.</string>
+
+    <!-- Invite -->
+    <string name="invite_title">Add Another Phone</string>
+    <string name="invite_loading">Getting a QR code from the PC…</string>
+    <string name="invite_body">Install Takomic on the new phone (iPhone: App Store; Android: GitHub), choose Add a PC, and scan this QR code.</string>
+    <string name="invite_qr_label">Pairing QR code</string>
+    <string name="invite_valid">Valid for %1$d:%2$02d (adds one phone)</string>
+    <string name="invite_expired">This code has expired</string>
+    <string name="invite_wifi">The new phone also needs to be on the same Wi-Fi as the PC.</string>
+    <string name="invite_new">New QR code</string>
+    <string name="invite_retry">Try again</string>
+    <string name="invite_err_unpaired">This phone was removed on the PC. Show the QR code on the PC and pair again.</string>
+    <string name="invite_err_old">Takomic on the PC is too old for this. Update Takomic on the PC (0.2.5 or later). You can also add a phone from Connect a phone in the PC\'s tray menu.</string>
+    <string name="invite_err_unreachable">Couldn\'t reach the PC. Check that Takomic is running on the PC and that both are on the same Wi-Fi.</string>
+
+    <!-- Notification -->
+    <string name="notif_channel">Microphone</string>
+    <string name="notif_channel_desc">Shown while Takomic sends audio to the PC</string>
+    <string name="notif_sending">Sending to “%1$s”</string>
+    <string name="notif_listening">Playing sound from “%1$s”</string>
+    <string name="notif_stop">Stop</string>
+</resources>
