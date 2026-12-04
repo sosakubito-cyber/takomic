@@ -51,6 +51,14 @@ struct ContentView: View {
             Text("もう一度使うには、PC で QR コードを出して読み取ります。")
         }
         .onOpenURL { url in mic.pair(with: url) }
+        #if DEBUG
+        .onAppear {
+            // Simulator screenshots of the popovers (they cannot be opened from simctl).
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-TakomicOpenMenu") { later { showingMore = true } }
+            if args.contains("-TakomicOpenPCs") { later { choosingPC = true } }
+        }
+        #endif
     }
 
     // MARK: Top bar

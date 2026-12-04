@@ -1010,6 +1010,8 @@ final class MicStreamer: NSObject, ObservableObject {
         isDemo = true
         pairedHost = PairedHost(hostId: "demo", hostName: "DESKTOP-PC", hosts: ["192.168.1.20"],
                                 port: 53800, fingerprint: String(repeating: "0", count: 64))
+        knownHosts = [pairedHost!, PairedHost(hostId: "demo2", hostName: "LAPTOP", hosts: ["192.168.1.21"],
+                                              port: 53800, fingerprint: String(repeating: "0", count: 64))]
         isOn = true
         linkReady = true
         rttMs = 12
