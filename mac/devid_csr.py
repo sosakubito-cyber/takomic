@@ -56,9 +56,9 @@ def load_cert(path: str) -> x509.Certificate:
 def find_downloaded(key) -> str | None:
     """The certificate in ~/Downloads whose public key is this key's (whatever the file name)."""
     folder = os.path.join(HOME, "Downloads")
-    for name in sorted(os.listdir(folder), key=lambda n: -os.path.getmtime(os.path.join(folder, n))):
-        if not name.lower().endswith((".cer", ".crt", ".pem")):
-            continue
+    names = [n for n in os.listdir(folder) if n.lower().endswith((".cer", ".crt", ".pem"))
+             and os.path.isfile(os.path.join(folder, n))]
+    for name in sorted(names, key=lambda n: -os.path.getmtime(os.path.join(folder, n))):
         try:
             cert = load_cert(os.path.join(folder, name))
         except Exception:
