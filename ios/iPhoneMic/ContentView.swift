@@ -24,6 +24,9 @@ struct ContentView: View {
             .padding(.horizontal, 20)
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
+        .overlayPreferenceValue(MenuAnchorKey.self) { anchors in
+            GeometryReader { proxy in dropdowns(anchors, proxy) }
+        }
         .background(TakomicBackdrop(glow: mic.isOn ? 1 : 0.25))
         .preferredColorScheme(.dark)
         .sheet(isPresented: $scanning) {
@@ -53,10 +56,10 @@ struct ContentView: View {
         .onOpenURL { url in mic.pair(with: url) }
         #if DEBUG
         .onAppear {
-            // Simulator screenshots of the popovers (they cannot be opened from simctl).
+            // Simulator screenshots of the drop-downs (they cannot be opened from simctl).
             let args = ProcessInfo.processInfo.arguments
-            if args.contains("-TakomicOpenMenu") { later { showingMore = true } }
-            if args.contains("-TakomicOpenPCs") { later { choosingPC = true } }
+            if args.contains("-TakomicOpenMenu") { later { open { showingMore = true } } }
+            if args.contains("-TakomicOpenPCs") { later { open { choosingPC = true } } }
         }
         #endif
     }
@@ -68,31 +71,80 @@ struct ContentView: View {
             Text(verbatim: "Takomic").font(TakomicFont.mincho(22)).foregroundStyle(TakomicColor.kinari)
             Spacer()
             if mic.pairedHost != nil {
-                // A popover at the top right with the app's own buttons, not a system Menu: the
-                // system draws menu items in a dim style on this dark screen, which read as
-                // disabled (user feedback 2026-12-04).
-                Button { showingMore = true } label: {
+                // Our own drop-down (see `dropdowns`), not a system Menu or popover: the system
+                // menu drew its items dimmed on this dark screen and read as disabled, and the
+                // popover's pointer left an odd square corner (user feedback 2026-12-04).
+                Button { open { showingMore = true } } label: {
                     Image(systemName: "ellipsis")
                         .font(.body.weight(.semibold)).foregroundStyle(TakomicColor.kinari)
                         .frame(width: 38, height: 38)
                         .takomicGlass(cornerRadius: 19)
                 }
                 .accessibilityLabel("その他の操作")
-                .popover(isPresented: $showingMore, arrowEdge: .top) {
-                    MoreActionsMenu(
-                        invite: { showingMore = false; later { inviting = true } },
-                        addPC: { showingMore = false; later { scanning = true } },
-                        unpair: { showingMore = false; later { confirmUnpair = true } })
-                    .presentationCompactAdaptation(.popover)
-                }
+                .anchorPreference(key: MenuAnchorKey.self, value: .bounds) { ["more": $0] }
             }
         }
         .frame(height: 48)
     }
 
-    /// Runs after a popover has closed, so the next sheet or dialog can appear.
+    // MARK: Drop-downs (the "…" menu and the PC list)
+
+    private func open(_ change: () -> Void) {
+        withAnimation(.easeOut(duration: 0.16)) { change() }
+    }
+
+    private func closeDropdowns() {
+        withAnimation(.easeOut(duration: 0.12)) {
+            showingMore = false
+            choosingPC = false
+        }
+    }
+
+    /// Closes the drop-down, then runs the action (a sheet or dialog may open next).
+    private func pick(_ action: @escaping () -> Void) {
+        closeDropdowns()
+        later(action)
+    }
+
     private func later(_ action: @escaping () -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: action)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: action)
+    }
+
+    @ViewBuilder
+    private func dropdowns(_ anchors: [String: Anchor<CGRect>], _ proxy: GeometryProxy) -> some View {
+        if showingMore || choosingPC {
+            ZStack(alignment: .topLeading) {
+                // Tap anywhere else to close.
+                Color.black.opacity(0.28).ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { closeDropdowns() }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel("閉じる")
+                if showingMore, let a = anchors["more"] {
+                    let r = proxy[a]
+                    let width = min(330, proxy.size.width - 32)
+                    MoreActionsMenu(
+                        invite: { pick { inviting = true } },
+                        addPC: { pick { scanning = true } },
+                        unpair: { pick { confirmUnpair = true } })
+                    .frame(width: width)
+                    .offset(x: r.maxX - width, y: r.maxY + 8)
+                    .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .topTrailing)))
+                }
+                if choosingPC, let a = anchors["pc"], let host = mic.pairedHost {
+                    let r = proxy[a]
+                    // Sits just above the PC card, as wide as the card.
+                    PCPicker(hosts: mic.knownHosts, activeId: host.hostId,
+                             choose: { id in closeDropdowns(); mic.switchTo(id) },
+                             forget: { h in pick { forgetting = h } },
+                             add: { pick { scanning = true } })
+                    .frame(width: r.width)
+                    .frame(height: max(0, r.minY - 8), alignment: .bottom)
+                    .offset(x: r.minX)
+                    .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .bottom)))
+                }
+            }
+        }
     }
 
     // MARK: Paired: the takoyaki is the switch
@@ -115,16 +167,10 @@ struct ContentView: View {
                 .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.8)
                 .padding(.top, 6).padding(.horizontal, 8)
             Spacer(minLength: 10)
-            Button { choosingPC = true } label: { pcCard(host) }
+            Button { open { choosingPC = true } } label: { pcCard(host) }
                 .buttonStyle(.plain)
                 .accessibilityHint("つなぐ PC を切り替えます")
-                .popover(isPresented: $choosingPC, arrowEdge: .bottom) {
-                    PCPicker(hosts: mic.knownHosts, activeId: host.hostId,
-                             choose: { id in choosingPC = false; mic.switchTo(id) },
-                             forget: { h in choosingPC = false; later { forgetting = h } },
-                             add: { choosingPC = false; later { scanning = true } })
-                    .presentationCompactAdaptation(.popover)
-                }
+                .anchorPreference(key: MenuAnchorKey.self, value: .bounds) { ["pc": $0] }
             settingsCard.padding(.top, 10).padding(.bottom, 8)
         }
     }
@@ -310,7 +356,7 @@ struct ContentView: View {
     }
 }
 
-/// One row of a popover menu: white text and icon at full strength (never dimmed).
+/// One row of a drop-down: white text and icon at full strength (never dimmed).
 private struct MenuRow: View {
     var title: LocalizedStringKey
     var icon: String
@@ -324,13 +370,33 @@ private struct MenuRow: View {
                     .foregroundStyle(destructive ? TakomicColor.danger : TakomicColor.kin)
                 Text(title).font(.body)
                     .foregroundStyle(destructive ? TakomicColor.danger : TakomicColor.kinari)
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 16).frame(minHeight: 48)
+            .padding(.horizontal, 16).padding(.vertical, 6).frame(minHeight: 48)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Where the drop-downs attach: the "…" button and the PC card.
+private struct MenuAnchorKey: PreferenceKey {
+    static let defaultValue: [String: Anchor<CGRect>] = [:]
+    static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
+        value.merge(nextValue()) { $1 }
+    }
+}
+
+/// A drop-down card: the app's ink color, rounded on every corner, with a thin gold line.
+private struct DropdownCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .background(TakomicColor.ink, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(TakomicColor.kin.opacity(0.25), lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
     }
 }
 
@@ -353,9 +419,7 @@ private struct MoreActionsMenu: View {
             MenuRow(title: "この PC との登録を解除", icon: "xmark.circle", destructive: true, action: unpair)
         }
         .padding(.vertical, 6)
-        .frame(width: 300)
-        .presentationBackground(TakomicColor.ink)
-        .preferredColorScheme(.dark)
+        .modifier(DropdownCard())
     }
 }
 
@@ -406,9 +470,7 @@ private struct PCPicker: View {
             MenuRow(title: "PC を追加（QR コードを読む）", icon: "plus.circle", action: add)
         }
         .padding(.bottom, 6)
-        .frame(width: 320)
-        .presentationBackground(TakomicColor.ink)
-        .preferredColorScheme(.dark)
+        .modifier(DropdownCard())
     }
 }
 
