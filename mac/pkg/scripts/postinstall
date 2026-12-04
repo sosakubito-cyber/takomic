@@ -1,0 +1,12 @@
+#!/bin/sh
+# Core Audio reads /Library/Audio/Plug-Ins/HAL only when it starts: restart it so
+# "Takomic Microphone" appears. Sound stops for about a second.
+/usr/bin/killall coreaudiod 2>/dev/null || /bin/launchctl kickstart -k system/com.apple.audio.coreaudiod 2>/dev/null || true
+
+# Start Takomic for the person who is logged in.
+user=$(/usr/bin/stat -f %Su /dev/console)
+if [ -n "$user" ] && [ "$user" != "root" ] && [ "$user" != "loginwindow" ]; then
+  uid=$(/usr/bin/id -u "$user")
+  /bin/launchctl asuser "$uid" /usr/bin/sudo -u "$user" /usr/bin/open -g /Applications/Takomic.app || true
+fi
+exit 0

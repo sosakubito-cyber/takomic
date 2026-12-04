@@ -1,0 +1,4 @@
+#!/bin/sh
+# Quit a running Takomic so its app bundle can be replaced.
+/usr/bin/pkill -x Takomic 2>/dev/null || true
+exit 0
