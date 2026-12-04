@@ -1,6 +1,16 @@
-# HANDOFF（2026-12-04）
+# HANDOFF（2026-12-05）
 
-## 最新（2026-12-04 夜）：iPhone から別の iPhone を招く・複数の PC（Windows 0.2.5 公開、iOS 1.0.4 は未提出）
+## 最新（2026-12-05 未明）：Mac 版・Android 版を公開、Windows 0.2.6 は保留
+- 作業の進め方（ユーザーの決定、muse＝bug-bounty-muse 経由）：手を動かす作業は T3 Code のレーン（bounty2、`C:\Users\thebi\muse-watch\<lane>\prompt.txt` → `drop6\launch-one-t3.ps1 -Lane <lane> -Account bounty2`）に回し、このセッションは管理と報告。レーンは GitHub に push できないので、push は親セッションが行う
+- **Mac 版 0.1.4 公開**：https://github.com/sosakubito-cyber/takomic/releases/tag/mac-v0.1.4 （ブランチ `mac-host` c5703ef、Developer ID 署名＋公証、SHA-256 9718ea6e…2f08）。メニューバー常駐＋仮想マイク「Takomic Microphone」（自作の HAL プラグイン）＋「PC の音を聞く」（process tap）。説明 `docs/mac_host.md`。実機：iPhone 13 Pro で組んで声が届くことは確認、「PC の音を聞く」は未確認
+  - Developer ID Application / Installer 証明書（2028-01-04 まで）は developer.apple.com で発行し、Mac のログインキーチェーンに入れた。公証は notarytool のプロファイル `takomic-notary`（App Store Connect のチーム API キー）
+- **Android 1.0.0 試験版公開**：https://github.com/sosakubito-cyber/takomic/releases/tag/android-v1.0.0 （ブランチ `android-app` 12a21ac、`io.github.sosakubito_cyber.takomic`、エミュレーターで9項目合格・実機未確認）。Google Play は使わない（ユーザー）。署名鍵 `F:\AndroidDev\signing\takomic-release.p12`、控えは Bitwarden のセキュアメモ `bundle/takomic-android/release-keystore-p12`（base64）、パスワードは `app-password/takomic-android/release-keystore`。道具は F:\AndroidDev（C ドライブを使わない）。説明 `docs/android_app.md`
+- **Windows 0.2.6**（メインの窓・トレイの湯気アニメ・デスクトップのショートカット・設定の案内）：ブランチ `windows-window` d2f83d2、試験 5/5、見本 `design/windows-0.2.6/`。ユーザー「急がない」で保留（未統合・未公開）
+- GitHub の「Latest」は Windows v0.2.5 のまま（`releases/latest/download/Takomic.exe` を守るため、Mac/Android は `--latest=false`）
+- まだ main に統合していないブランチ：mac-host、android-app、windows-window、camera-spike。README とサポートページには Mac/Android をまだ載せていない
+- iOS 1.0.4 は審査待ち
+
+## 2026-12-04 夜：iPhone から別の iPhone を招く・複数の PC（Windows 0.2.5 公開、iOS 1.0.4 は未提出）
 - **招待の QR**（ユーザー発案）：登録済みの iPhone の「…」→「別の iPhone を追加（QR を表示）」で、PC が発行した一回きりの `takomic://pair` を iPhone の画面に QR で出す。新しい iPhone は普通に「PC を追加」で読む（古いアプリでも読める）。仕様 `docs/protocol.md` §3.3（`/v1/invite`、hello と同じ認証、5分・1回）。PC は有効な合言葉を最大8個同時に持つ（PC の QR 画面と招待が打ち消し合わない）。0.2.4 以前の PC は 404 → iPhone は「PC の Takomic を新しくして」と出す
   - 試験：`tests/fake_phone.py invite`（7項目 PASS：未登録は拒否、2台目が組める、同じ招待の2回目は拒否、約5分、後の招待が前を消さない、新しい端末も招待できる）。実機：13 Pro の QR で iPhone 17（App Store の 1.0.2）がつながった（ユーザー確認）
 - **複数の PC**：iPhone が PC を何台でも覚える（`PairingStore` は一覧＋使用中の hostId。秘密は従来どおり hostId ごとにキーチェーン。1.0.3 以前の1台は初回に一覧へ移す）。メイン画面の PC の欄を押すと一覧（切り替え・ゴミ箱で解除・PC を追加）。切り替えてもマイクと「PC の音を聞く」は元の状態を保つ。**2台の PC での実切り替えは未試験**（PC が1台しかない）
