@@ -148,13 +148,30 @@ python tests/fake_phone.py stream | badfp | badsecret | invite | takeover | idle
 - Bonjour に「Takomic ＜Mac の名前＞」で登録される
 - 再起動しても証明書の指紋が変わらない（キーチェーンの鍵を読み直せる）
 
+### 確認済み（2026-12-05、配布版 0.1.1）
+
+- Developer ID で署名し、公証とステープルを済ませた `.pkg` を作れる（Apple の判定 Accepted、
+  `spctl` は「Notarized Developer ID」）。Developer ID の証明書は、アカウント所有者が developer.apple.com で発行した
+- その `.pkg` を管理者の許可1回で入れると、アプリが `/Applications` から起動し、
+  「Takomic Microphone」が装置の一覧に出る（Feed は出ない）。仮想マイクは coreaudiod の補助プロセス
+  「Core Audio Driver (TakomicAudio.driver)」の中で初期化される
+- Feed に書いた試験音を Microphone から読む試験は、装置が動く（2秒で約96,000サンプル）ところまで確認した。
+  音の中身は、SSH から動かしたプロセスにはマイクの許可が出ず無音になるため、まだ確かめていない
+
+### 0.1.0 で起きたこと（直した）
+
+- 0.1.0 では、coreaudiod がプラグインを読み込んだのに装置を出さなかった。プラグインが、Microphone の
+  「出力側の遅延」と Feed の「入力側の遅延」を聞かれて「知らない」（'who?'）と返したため、
+  coreaudiod が2つの装置を捨てていた。0.1.1 では NullAudio と同じく両方の向きに答える
+  （`mac/Driver/driver_probe.c` で、動いている BlackHole の答え方と比べて確かめた）
+- メニューバーだけに常駐する作りだったので、ノッチのある MacBook Air では「開かない」ように見えた。
+  0.1.1 では、Takomic を開く（開き直す）と窓が出る。スマホが未登録なら QR コード、登録後は状態の窓。
+  メニューバーの印はたこ焼きのマークにした
+
 ### 未確認【要確認】
 
-- 仮想マイクを `/Library/Audio/Plug-Ins/HAL` に入れて、coreaudiod に読み込ませること
-  （管理者の許可が要るので、まだ入れていない）
-- その状態で、iPhone の声が QuickTime などの録音に入ること
 - 実機の iPhone で Mac の QR コードを読み取ってつなぐこと
+- iPhone の声が QuickTime などの録音に入ること
 - 実機の iPhone で Mac の音が聞こえること
-- Developer ID の署名と公証（公証の資格情報は確認済み。Developer ID の証明書がまだ Mac にない）
 - macOS 13 と 14.0〜14.1 での動作（「PC の音を聞く」は 14.2 以降だけ）、Intel Mac での動作
 - ファイアウォールを有効にした Mac での受信の許可
