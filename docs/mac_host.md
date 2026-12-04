@@ -148,30 +148,41 @@ python tests/fake_phone.py stream | badfp | badsecret | invite | takeover | idle
 - Bonjour に「Takomic ＜Mac の名前＞」で登録される
 - 再起動しても証明書の指紋が変わらない（キーチェーンの鍵を読み直せる）
 
-### 確認済み（2026-12-05、配布版 0.1.1）
+### 確認済み（2026-12-05、配布版 0.1.1〜0.1.3、ユーザーの MacBook Air）
 
 - Developer ID で署名し、公証とステープルを済ませた `.pkg` を作れる（Apple の判定 Accepted、
   `spctl` は「Notarized Developer ID」）。Developer ID の証明書は、アカウント所有者が developer.apple.com で発行した
 - その `.pkg` を管理者の許可1回で入れると、アプリが `/Applications` から起動し、
   「Takomic Microphone」が装置の一覧に出る（Feed は出ない）。仮想マイクは coreaudiod の補助プロセス
   「Core Audio Driver (TakomicAudio.driver)」の中で初期化される
-- Feed に書いた試験音を Microphone から読む試験は、装置が動く（2秒で約96,000サンプル）ところまで確認した。
-  音の中身は、SSH から動かしたプロセスにはマイクの許可が出ず無音になるため、まだ確かめていない
+- **実機の iPhone が Mac の QR コードを読み取ってつながった**（01:35、ログ「paired: iPhone」）
+- **iPhone の声が録音するアプリに入った**：システム設定の入力レベルが動き、Claude デスクトップアプリに声が入った
+  （ユーザーが確認）。仮想マイクの記録では、読み出した 96,256 フレーム／2秒がすべて iPhone の音だった
+- ログイン中の窓・メニューは落ちない（0.1.1 と 0.1.2 の初版は状態の窓を開くと落ちた。下を参照）
 
-### 0.1.0 で起きたこと（直した）
+### 起きたことと直したこと
 
-- 0.1.0 では、coreaudiod がプラグインを読み込んだのに装置を出さなかった。プラグインが、Microphone の
-  「出力側の遅延」と Feed の「入力側の遅延」を聞かれて「知らない」（'who?'）と返したため、
-  coreaudiod が2つの装置を捨てていた。0.1.1 では NullAudio と同じく両方の向きに答える
-  （`mac/Driver/driver_probe.c` で、動いている BlackHole の答え方と比べて確かめた）
-- メニューバーだけに常駐する作りだったので、ノッチのある MacBook Air では「開かない」ように見えた。
-  0.1.1 では、Takomic を開く（開き直す）と窓が出る。スマホが未登録なら QR コード、登録後は状態の窓。
-  メニューバーの印はたこ焼きのマークにした
+- 0.1.0：coreaudiod がプラグインを読み込んだのに装置を出さなかった。Microphone の「出力側の遅延」と
+  Feed の「入力側の遅延」を聞かれて「知らない」（'who?'）と返したため、coreaudiod が2つの装置を捨てていた。
+  0.1.1 で NullAudio と同じく両方の向きに答えるようにした（`mac/Driver/driver_probe.c` で、動いている
+  BlackHole の答え方と比べて確かめた）
+- 0.1.0：メニューバーだけの常駐で「開かない」ように見えた。0.1.1 で、開く（開き直す）と窓が出るようにした
+- 0.1.1・0.1.2 初版：状態の窓を開いて約9秒で AppKit の例外で落ちた（ウィンドウの制約の更新が止まらない）。
+  NSHostingController をやめ、NSHostingView（`sizingOptions = [.intrinsicContentSize]`）で直した
+- 声が「入らない」：アプリ側で「Takomic Microphone」を選んでいなかった（または Claude アプリが古い装置一覧の
+  ままだった）。0.1.3 で、窓とメニューに「使うアプリでマイクを Takomic Microphone に」と書き、
+  「Mac の入力にする」切り替えと、声が届いているのにどのアプリも使っていないときの注意
+  （`kAudioDevicePropertyDeviceIsRunningSomewhere`、マイクの許可は不要）を足した
+- メニューバーの印が見つからない：ユーザーの Mac はメニューバーのアイコンが約18個あり、ノッチの裏に4個隠れていた
+  （ウィンドウの位置を `CGWindowListCopyWindowInfo` で測った。macOS 26 では他社アプリの印は Control Center が持つ）。
+  0.1.3 で、窓に印の実物と「見つからないときはノッチの裏」と書き、「Dock にも表示」を足した
+- メニューバーの印はユーザーの指定で、たこ焼きだけ。受信中だけ湯気が立ちのぼって揺れる（8コマ、1秒に4コマ）
+- 見た目はユーザーの希望で macOS 標準（メニューの項目と、システム設定と同じ Form）。表示言語は macOS に従う
+  （この Mac は英語が第一なので英語。アプリごとの言語で日本語にもできる）
 
 ### 未確認【要確認】
 
-- 実機の iPhone で Mac の QR コードを読み取ってつなぐこと
-- iPhone の声が QuickTime などの録音に入ること
-- 実機の iPhone で Mac の音が聞こえること
+- 実機の iPhone で Mac の音が聞こえること（「PC の音を聞く」。偽のスマホの試験では届いている）
+- iPhone の声が大きいと最大振幅 1.0 に達する（クリップ）。iPhone 側の音量で、Windows 版も同じ
 - macOS 13 と 14.0〜14.1 での動作（「PC の音を聞く」は 14.2 以降だけ）、Intel Mac での動作
 - ファイアウォールを有効にした Mac での受信の許可
