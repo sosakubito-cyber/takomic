@@ -1,6 +1,20 @@
-# HANDOFF（2026-11-27）
+# HANDOFF（2026-12-04）
 
-## 最新（2026-11-25〜27）
+## 最新（2026-12-04）：配布を GitHub へ移した（会社サイトと切り離す）
+- ユーザー指示：「しべはす .com（会社）とは結びつけない方がいい。GitHub から配布して」。決定（ユーザー選択）：リポジトリ名 `takomic`、説明ページは GitHub Pages、旧サイトは「しばらく転送してから消す」
+- **リポジトリ**：`sosakubito-cyber/iphone-mic` → **`sosakubito-cyber/takomic` に改名し、公開（PUBLIC）にした**（ユーザー承認済み）。Windows・Mac の clone の remote も新 URL に変更済み。フォルダ名 `~/Projects/iphone-mic` はそのまま
+  - 公開前に全履歴を検査：秘密情報・個人のパス・メール・UDID・Tailscale の機械名なし（作者は noreply）
+  - 公開を止めていた鍵は2つ。ユーザーが自分で `~/.claude/hooks/guard.py` の公開に関する deny 3か所を ask に、`~/.claude/settings.json` の公開に関する deny 4件を ask に移した（控え `settings.json.bak-before-public-ask`）。**共有設定の正本（claude-config）にはまだ反映していない**
+- **Windows 版の配布**：GitHub Releases（タグ `v0.2.4`＝1488359、`Takomic.exe` と `.sha256`）。固定リンク `https://github.com/sosakubito-cyber/takomic/releases/latest/download/Takomic.exe`。ダウンロードして SHA-256 一致を確認。新しい版は `gh release create vX.Y.Z Takomic.exe Takomic.exe.sha256` で出す（R2 へのアップロードは不要になった）
+- **説明ページ**：`site/public` → **`pages/`** に移し、`.github/workflows/pages.yml` が push のたびに GitHub Pages へ公開。https://sosakubito-cyber.github.io/takomic/ （/support/・/privacy/）。リンクは相対パス、CSP は meta で（Pages は `_headers` 不可）、security.txt は削除
+  - お問い合わせはメール（developer@shibehasu.com）と「運営：株式会社シベハス」をやめて **GitHub Issues** に。フッターも会社名をやめて「open source (Apache 2.0) · GitHub」。プライバシーポリシーに最終更新 2026-12-04
+  - サポートページと README（日英）に「あとから別の iPhone をつなぐ」手順を追加（トレイ右クリック →「スマホをつなぐ」、QR は5分・1回、「つないだスマホ…」で解除、iPhone 側は「…」→「別の PC につなぐ」）
+- **旧サイト takomic.shibehasu.com**：Worker `takomic-site` を**転送専用**に置き換えてデプロイ（`site/src/worker.js`）。/ ・/support/・/privacy/ は Pages へ、/download/* は Releases へ 301。確認済み。R2 バケット `takomic-downloads` とサブドメインは残っている。**消すのは App Store の URL を書き換えたあと、ユーザーに確認してから**
+- 会社名が残る所：App Store の販売元「Shibehasu Inc.」（Apple のアカウント名なので変えられない）、NOTICE と csproj の著作権表記（法的な権利者なので残した）、bundle ID `jp.shibehasu.koemic`（変えられない）
+- iOS 1.0.2 は 2026-11-28 に公開済み（App Store の lookup で確認）。PC の QR を iPhone 17 用に表示した（12/04）
+- **次の一手**：App Store Connect で URL を書き換える（プライバシーポリシー URL はアプリ単位でいつでも可。サポート URL・マーケティング URL・説明文の中のダウンロード先は版ごとなので 1.0.3 で）。新しい値は `docs/appstore_metadata.md`。そのあと 1.0.3（ビルド 202611272000）を審査に出す。Mac の Chrome（Claude 拡張）が必要
+
+## 以前（2026-11-25〜27）
 - **「送信中」なのに音が届かない不具合を修正（iOS 1.0.2・Windows 0.2.3）。** 原因：マイク・ノイズ抑制（voice processing）・スピーカーが全部オンだと、iPhone の AVAudioEngine は開始から約0.4秒で構成変更の通知とともに止まる（iPhone 13・iOS 26 で毎回再現）。旧コードは開始後1秒以内の通知を無視していたので止まったまま「送信中」を表示し、PC 側も2秒ごとの ping だけで「受信中」としていた。対策：
   - iOS：構成変更のたびに**同じエンジンを、入力の受け口（tap）を新しい形式で付け直して再開**する（作り直すと同じ通知が繰り返されて止まる）。1秒ごとの見張り（エンジン停止・マイクのバッファが2秒来ない・完全な無音10秒）、終わりの通知が来ない中断の再試行、PC が「ping は来るが音声が来ない」と返したら再接続。原因調査用に `os.Logger`（subsystem `jp.shibehasu.koemic`, category `audio`）を残してある
   - Windows：接続ごとに音声の到着を追い、pong に `rx_ms`（最後に音声を受け取ってからのミリ秒）を足した（`docs/protocol.md`）。「ping だけ」「完全な無音」をログとトレイに出す。試験 `tests/fake_phone.py flow`
@@ -80,7 +94,7 @@ Takomic（スマホを Windows 全体のマイクにするアプリ）は、Wind
 ## 次の一手
 1. 審査の結果を待つ（最大48時間、メールで通知）。リジェクトなら理由を読んで対応（想定：Windows が必要なことによる 2.1 指摘 → デモ動画を用意して返信）
 2. Windows 版のコード署名（SignPath 申請 → だめなら Certum）。今は未署名で SmartScreen が出る
-3. 公開リポジトリ化（本人が GitHub の画面で）
+3. ~~公開リポジトリ化~~ 済み（2026-12-04）。App Store の URL 書き換えと 1.0.3 の提出、そのあと旧サイトの撤去（確認してから）
 4. Android 版（Google Play アカウントができてから）
 
 ## コマンド
