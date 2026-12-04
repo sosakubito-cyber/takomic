@@ -6,6 +6,7 @@
   python tests/fake_phone.py badsecret                   -> must be rejected as unpaired
   python tests/fake_phone.py listen [seconds]            -> speaker mode: receives the PC's sound
   python tests/fake_phone.py flow                        -> pings only / zeros / tone are told apart
+  python tests/fake_phone.py invite                      -> invitations for another phone (/v1/invite)
 
 Certificate pinning is done like the app: TLS is not verified by a CA, but the
 server certificate's SHA-256 must equal the fingerprint from the QR code.
@@ -208,9 +209,54 @@ async def flow() -> None:
         print("PASS flow (now check host.log for the three transitions)" if ok else "FAIL flow")
 
 
+async def request_invite(s: dict, secret: str) -> dict:
+    async with websockets.connect(f"wss://{s['ip']}:{s['port']}/v1/invite", ssl=tls_ctx(), open_timeout=5) as ws:
+        check_pin(ws, s["fp"])
+        await ws.send(json.dumps({"type": "invite", "v": 1, "deviceId": s["deviceId"], "secret": secret}))
+        return json.loads(await ws.recv())
+
+
+async def pair_reply(uri: str, device_id: str) -> dict:
+    q = {k: v[0] for k, v in parse_qs(urlparse(uri).query).items()}
+    s = json.loads(STATE.read_text())
+    assert s["ip"] in q["h"].split(",") and q["fp"] == s["fp"], "invite must point at the same PC"
+    async with websockets.connect(f"wss://{s['ip']}:{q['p']}/v1/pair", ssl=tls_ctx(), open_timeout=5) as ws:
+        check_pin(ws, q["fp"])
+        await ws.send(json.dumps({"type": "pair", "v": 1, "token": q["t"],
+                                  "deviceId": device_id, "deviceName": "fake-phone-2"}))
+        return json.loads(await ws.recv())
+
+
+async def invite() -> None:
+    """A paired phone gets a one-time pairing URL; a second phone pairs with it exactly once;
+    an unpaired caller gets nothing; two invitations are independent of each other."""
+    s = json.loads(STATE.read_text())
+    results = {}
+    bad = await request_invite(s, "wrong")
+    results["unpaired caller refused"] = bad == {"type": "error", "code": "unpaired"}
+    first = await request_invite(s, s["secret"])
+    second = await request_invite(s, s["secret"])
+    results["invite issued"] = first.get("type") == "invite" and first.get("uri", "").startswith("takomic://pair?")
+    results["expires in about 5 min"] = 290 <= first.get("expiresIn", 0) <= 300
+    new_id = str(uuid.uuid4())
+    r1 = await pair_reply(first["uri"], new_id)
+    results["second phone paired"] = r1.get("type") == "paired" and bool(r1.get("secret"))
+    r2 = await pair_reply(first["uri"], str(uuid.uuid4()))
+    results["same invite refused twice"] = r2 == {"type": "error", "code": "bad_token"}
+    r3 = await pair_reply(second["uri"], str(uuid.uuid4()))
+    results["earlier invite not cancelled by a later one"] = r3.get("type") == "paired"
+    r4 = await request_invite(dict(s, deviceId=new_id), r1.get("secret", ""))
+    results["new phone can invite too"] = r4.get("type") == "invite"
+    for k, v in results.items():
+        print(("PASS " if v else "FAIL ") + k)
+    print("PASS invite" if all(results.values()) else "FAIL invite")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
-    if cmd == "pair":
+    if cmd == "invite":
+        asyncio.run(invite())
+    elif cmd == "pair":
         asyncio.run(pair(sys.argv[2]))
     elif cmd == "stream":
         asyncio.run(stream(float(sys.argv[2]) if len(sys.argv) > 2 else 4))

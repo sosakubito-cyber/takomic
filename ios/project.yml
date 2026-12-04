@@ -22,7 +22,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: jp.shibehasu.koemic
         # Must stay above 1.0: TestFlight build 1 was uploaded as "1.0" (Info.plist bug),
         # and TestFlight offers the highest version first.
-        MARKETING_VERSION: "1.0.3"
+        MARKETING_VERSION: "1.0.4"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

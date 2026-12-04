@@ -6,6 +6,7 @@ struct ContentView: View {
     @EnvironmentObject var mic: MicStreamer
     @State private var scanning = false
     @State private var confirmUnpair = false
+    @State private var inviting = false
 
     var body: some View {
         GeometryReader { geo in
@@ -28,6 +29,9 @@ struct ContentView: View {
                 mic.pair(with: url)
             }
         }
+        .sheet(isPresented: $inviting) {
+            InviteSheet().environmentObject(mic)
+        }
         .confirmationDialog("この PC との登録を解除しますか？", isPresented: $confirmUnpair, titleVisibility: .visible) {
             Button("解除する", role: .destructive) { mic.unpair() }
         } message: {
@@ -44,6 +48,7 @@ struct ContentView: View {
             Spacer()
             if mic.pairedHost != nil {
                 Menu {
+                    Button { inviting = true } label: { Label("別の iPhone を追加（QR を表示）", systemImage: "qrcode") }
                     Button { scanning = true } label: { Label("別の PC につなぐ", systemImage: "qrcode.viewfinder") }
                     Button(role: .destructive) { confirmUnpair = true } label: {
                         Label("この PC との登録を解除", systemImage: "xmark.circle")
@@ -275,7 +280,7 @@ private struct ScannerSheet: View {
                     QRScannerView(onCode: onCode).ignoresSafeArea()
                     VStack {
                         Spacer()
-                        Text("PC の画面に出ている QR コードを枠に入れてください")
+                        Text("PC（または登録済みの iPhone）に出ている QR コードを枠に入れてください")
                             .font(.footnote.weight(.semibold)).foregroundStyle(TakomicColor.kinari)
                             .padding(.horizontal, 16).padding(.vertical, 10)
                             .takomicGlass(cornerRadius: 16)

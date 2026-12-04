@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "ja",
   "strings": {
+    "PC から QR コードを受け取っています…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getting a QR code from the PC…"
+          }
+        }
+      }
+    },
     "PC で鳴っている音をこの iPhone で再生": {
       "localizations": {
         "en": {
@@ -51,6 +61,16 @@
         }
       }
     },
+    "PC に届きませんでした。PC の Takomic が動いていて、同じ Wi-Fi につながっているか確かめてください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't reach the PC. Check that Takomic is running on the PC and that both are on the same Wi-Fi."
+          }
+        }
+      }
+    },
     "PC に届きませんでした。同じ Wi-Fi につながっているか、PC の Takomic が動いているか、iPhone の「設定 → プライバシーとセキュリティ → ローカルネットワーク」で Takomic がオンかを確かめてください": {
       "localizations": {
         "en": {
@@ -71,22 +91,22 @@
         }
       }
     },
+    "PC の Takomic が古いため、この機能が使えません。PC の Takomic を新しくしてください（0.2.5 以降）。PC のトレイのメニュー「スマホをつなぐ」でも追加できます。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Takomic on the PC is too old for this. Update Takomic on the PC (0.2.5 or later). You can also add a phone from Connect a phone in the PC's tray menu."
+          }
+        }
+      }
+    },
     "PC のマイクになっています": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "You're the PC's microphone"
-          }
-        }
-      }
-    },
-    "PC の画面に出ている QR コードを枠に入れてください": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Point at the QR code shown on the PC"
           }
         }
       }
@@ -167,6 +187,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "PC buffer"
+          }
+        }
+      }
+    },
+    "PC（または登録済みの iPhone）に出ている QR コードを枠に入れてください": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point at the QR code shown on the PC (or on an iPhone that is already paired)"
           }
         }
       }
@@ -301,6 +331,16 @@
         }
       }
     },
+    "あと %lld:%@ 有効です（1台だけ追加できます）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valid for %lld:%@ (adds one iPhone)"
+          }
+        }
+      }
+    },
     "この PC との登録を解除": {
       "localizations": {
         "en": {
@@ -327,6 +367,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "In-app scanning isn't available on this iPhone.\nScan the QR code with the Camera app."
+          }
+        }
+      }
+    },
+    "この iPhone は PC から登録を解除されています。PC で QR コードを出して、つなぎ直してください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This iPhone was removed on the PC. Show the QR code on the PC and pair again."
           }
         }
       }
@@ -371,6 +421,16 @@
         }
       }
     },
+    "もう一度": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        }
+      }
+    },
     "もう一度使うには、PC で QR コードを出して読み取ります。": {
       "localizations": {
         "en": {
@@ -407,6 +467,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Noise suppression"
+          }
+        }
+      }
+    },
+    "ペアリング用の QR コード": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairing QR code"
           }
         }
       }
@@ -551,6 +621,26 @@
         }
       }
     },
+    "別の iPhone を追加": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Another iPhone"
+          }
+        }
+      }
+    },
+    "別の iPhone を追加（QR を表示）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add another iPhone (show QR code)"
+          }
+        }
+      }
+    },
     "別のスマホが送信中です（そちらが止まると自動で切り替わります）": {
       "localizations": {
         "en": {
@@ -601,12 +691,52 @@
         }
       }
     },
+    "新しい QR コードにする": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New QR code"
+          }
+        }
+      }
+    },
+    "新しい iPhone に App Store から Takomic を入れて、「PC を追加」でこの QR コードを読み取ってください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install Takomic from the App Store on the new iPhone, tap Add a PC, and scan this QR code."
+          }
+        }
+      }
+    },
+    "新しい iPhone も、PC と同じ Wi-Fi につないでおきます。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new iPhone also needs to be on the same Wi-Fi as the PC."
+          }
+        }
+      }
+    },
     "暗号化・直接接続": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Encrypted, direct connection"
+          }
+        }
+      }
+    },
+    "期限が切れました": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This code has expired"
           }
         }
       }

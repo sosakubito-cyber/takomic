@@ -12,6 +12,7 @@ internal sealed class PairForm : Form
     private readonly Label _status = new() { Dock = DockStyle.Bottom, Height = 56, TextAlign = ContentAlignment.MiddleCenter };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
     private DateTime _expires;
+    private string? _token;
 
     public PairForm(PairingStore store, HostIdentity identity, int port)
     {
@@ -46,7 +47,7 @@ internal sealed class PairForm : Form
         {
             _timer.Stop();
             _store.Changed -= OnStoreChanged;
-            _store.CancelToken();
+            _store.CancelToken(_token);
         };
         Regenerate();
         _timer.Start();
@@ -54,15 +55,9 @@ internal sealed class PairForm : Form
 
     private void Regenerate()
     {
-        var token = _store.NewToken(out _expires);
-        var hosts = string.Join(",", StreamServer.LocalAddresses());
-        var uri = "takomic://pair?v=1" +
-                  $"&id={Uri.EscapeDataString(_store.HostId)}" +
-                  $"&n={Uri.EscapeDataString(Environment.MachineName)}" +
-                  $"&h={Uri.EscapeDataString(hosts)}" +
-                  $"&p={_port}" +
-                  $"&fp={_identity.Fingerprint}" +
-                  $"&t={token}";
+        _store.CancelToken(_token);
+        _token = _store.NewToken(out _expires);
+        var uri = PairUri(_store, _identity, _port, _token);
 #if DEBUG
         // Debug builds only: lets tests/fake_phone.py pair without a camera.
         File.WriteAllText(Path.Combine(Paths.LogDir, "pair-uri.debug.txt"), uri);
@@ -74,6 +69,19 @@ internal sealed class PairForm : Form
         _qr.Image?.Dispose();
         _qr.Image = Image.FromStream(ms);
         UpdateCountdown();
+    }
+
+    /// <summary>The `takomic://pair` URL in a pairing QR code (docs/protocol.md §3).</summary>
+    public static string PairUri(PairingStore store, HostIdentity identity, int port, string token)
+    {
+        var hosts = string.Join(",", StreamServer.LocalAddresses());
+        return "takomic://pair?v=1" +
+               $"&id={Uri.EscapeDataString(store.HostId)}" +
+               $"&n={Uri.EscapeDataString(Environment.MachineName)}" +
+               $"&h={Uri.EscapeDataString(hosts)}" +
+               $"&p={port}" +
+               $"&fp={identity.Fingerprint}" +
+               $"&t={token}";
     }
 
     private void UpdateCountdown()

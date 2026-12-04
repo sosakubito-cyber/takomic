@@ -25,8 +25,10 @@ internal sealed class PairingStore
     private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
     private readonly object _gate = new();
     private readonly HostState _state;
-    private string? _token;
-    private DateTime _tokenExpires;
+    // One-time pairing tokens and their expiry. The PC's QR window and invitations shown on
+    // already-paired phones each hold their own token, so one never invalidates the other.
+    private readonly Dictionary<string, DateTime> _tokens = new();
+    private const int MaxTokens = 8;
 
     public event Action? Changed;
 
@@ -56,21 +58,31 @@ internal sealed class PairingStore
         get { lock (_gate) { return _state.Devices.Select(Clone).ToList(); } }
     }
 
-    /// <summary>Creates a fresh single-use token valid for 5 minutes (invalidates any previous one).</summary>
+    /// <summary>Creates a fresh single-use token valid for 5 minutes.</summary>
     public string NewToken(out DateTime expires)
     {
         lock (_gate)
         {
-            _token = Base64Url(RandomNumberGenerator.GetBytes(16));
-            _tokenExpires = DateTime.UtcNow.AddMinutes(5);
-            expires = _tokenExpires;
-            return _token;
+            var now = DateTime.UtcNow;
+            foreach (var old in _tokens.Where(kv => kv.Value <= now).Select(kv => kv.Key).ToList())
+            {
+                _tokens.Remove(old);
+            }
+            while (_tokens.Count >= MaxTokens)
+            {
+                _tokens.Remove(_tokens.MinBy(kv => kv.Value).Key);
+            }
+            var token = Base64Url(RandomNumberGenerator.GetBytes(16));
+            expires = now.AddMinutes(5);
+            _tokens[token] = expires;
+            return token;
         }
     }
 
-    public void CancelToken()
+    public void CancelToken(string? token)
     {
-        lock (_gate) { _token = null; }
+        if (token == null) return;
+        lock (_gate) { _tokens.Remove(token); }
     }
 
     /// <summary>Consumes the token and registers the device. Returns the device secret, or null.</summary>
@@ -79,14 +91,21 @@ internal sealed class PairingStore
         string secret;
         lock (_gate)
         {
-            var ok = _token != null && DateTime.UtcNow < _tokenExpires &&
-                     CryptographicOperations.FixedTimeEquals(
-                         System.Text.Encoding.UTF8.GetBytes(_token), System.Text.Encoding.UTF8.GetBytes(token));
-            if (!ok || string.IsNullOrWhiteSpace(deviceId))
+            var given = System.Text.Encoding.UTF8.GetBytes(token);
+            string? match = null;
+            foreach (var (t, exp) in _tokens)
+            {
+                // Compare against every live token in constant time; no early exit.
+                if (DateTime.UtcNow < exp && CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(t), given))
+                {
+                    match = t;
+                }
+            }
+            if (match == null || string.IsNullOrWhiteSpace(deviceId))
             {
                 return null;
             }
-            _token = null; // single use
+            _tokens.Remove(match); // single use
             secret = Base64Url(RandomNumberGenerator.GetBytes(32));
             _state.Devices.RemoveAll(d => d.DeviceId == deviceId);
             _state.Devices.Add(new PairedDevice

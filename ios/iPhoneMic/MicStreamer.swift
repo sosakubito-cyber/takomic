@@ -221,6 +221,47 @@ final class MicStreamer: NSObject, ObservableObject {
         }
     }
 
+    // MARK: inviting another phone
+
+    enum InviteError: Error { case unpaired, oldHost, unreachable }
+
+    /// Asks the paired PC for a one-time `takomic://pair` URL that another phone can scan from
+    /// this screen (docs/protocol.md §3.3). Tries each known address of the PC in turn.
+    func requestInvite(_ done: @escaping (Result<(uri: URL, expiresIn: Int), InviteError>) -> Void) {
+        guard let host = pairedHost, let secret, !host.hosts.isEmpty else { done(.failure(.unpaired)); return }
+        tryInvite(host, secret: secret, index: 0, sawOldHost: false, done)
+    }
+
+    private func tryInvite(_ host: PairedHost, secret: String, index: Int, sawOldHost: Bool,
+                           _ done: @escaping (Result<(uri: URL, expiresIn: Int), InviteError>) -> Void) {
+        guard index < host.hosts.count else { done(.failure(sawOldHost ? .oldHost : .unreachable)); return }
+        guard let url = URL(string: "wss://\(host.hosts[index]):\(host.port)/v1/invite") else {
+            tryInvite(host, secret: secret, index: index + 1, sawOldHost: sawOldHost, done)
+            return
+        }
+        expectedFingerprint = host.fingerprint   // the same PC the stream connection pins
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 6
+        let t = urlSession.webSocketTask(with: req)
+        t.resume()
+        let msg: [String: Any] = ["type": "invite", "v": 1, "deviceId": PairingStore.deviceId, "secret": secret]
+        t.send(.string(Self.json(msg))) { _ in }
+        t.receive { [weak self] result in
+            guard let self else { return }
+            // A PC older than Takomic 0.2.5 has no /v1/invite and answers the upgrade with 404.
+            let old = (t.response as? HTTPURLResponse)?.statusCode == 404
+            t.cancel(with: .normalClosure, reason: nil)
+            if case .success(.string(let s)) = result, let obj = Self.parse(s) {
+                if obj["type"] as? String == "invite", let u = (obj["uri"] as? String).flatMap(URL.init(string:)) {
+                    done(.success((u, obj["expiresIn"] as? Int ?? 300)))
+                    return
+                }
+                if obj["code"] as? String == "unpaired" { done(.failure(.unpaired)); return }
+            }
+            self.tryInvite(host, secret: secret, index: index + 1, sawOldHost: sawOldHost || old, done)
+        }
+    }
+
     func unpair() {
         isOn = false
         teardown()

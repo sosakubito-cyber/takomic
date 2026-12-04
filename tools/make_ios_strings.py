@@ -55,7 +55,26 @@ EN = {
     "下のボタンか、iPhone のカメラで": "With the button below or the Camera app",
     "話す": "Talk",
     "たこ焼きを長押しして、PC で音声入力（Win + H）など": "Press and hold the takoyaki, then use voice typing (Win + H) on the PC",
-    "PC の画面に出ている QR コードを枠に入れてください": "Point at the QR code shown on the PC",
+    "PC（または登録済みの iPhone）に出ている QR コードを枠に入れてください":
+        "Point at the QR code shown on the PC (or on an iPhone that is already paired)",
+    # InviteSheet
+    "別の iPhone を追加（QR を表示）": "Add another iPhone (show QR code)",
+    "別の iPhone を追加": "Add Another iPhone",
+    "PC から QR コードを受け取っています…": "Getting a QR code from the PC…",
+    "新しい iPhone に App Store から Takomic を入れて、「PC を追加」でこの QR コードを読み取ってください。":
+        "Install Takomic from the App Store on the new iPhone, tap Add a PC, and scan this QR code.",
+    "ペアリング用の QR コード": "Pairing QR code",
+    "あと %lld:%@ 有効です（1台だけ追加できます）": "Valid for %lld:%@ (adds one iPhone)",
+    "期限が切れました": "This code has expired",
+    "新しい iPhone も、PC と同じ Wi-Fi につないでおきます。": "The new iPhone also needs to be on the same Wi-Fi as the PC.",
+    "新しい QR コードにする": "New QR code",
+    "もう一度": "Try again",
+    "この iPhone は PC から登録を解除されています。PC で QR コードを出して、つなぎ直してください。":
+        "This iPhone was removed on the PC. Show the QR code on the PC and pair again.",
+    "PC の Takomic が古いため、この機能が使えません。PC の Takomic を新しくしてください（0.2.5 以降）。PC のトレイのメニュー「スマホをつなぐ」でも追加できます。":
+        "Takomic on the PC is too old for this. Update Takomic on the PC (0.2.5 or later). You can also add a phone from Connect a phone in the PC's tray menu.",
+    "PC に届きませんでした。PC の Takomic が動いていて、同じ Wi-Fi につながっているか確かめてください。":
+        "Couldn't reach the PC. Check that Takomic is running on the PC and that both are on the same Wi-Fi.",
     "この iPhone ではアプリ内の読み取りが使えません。\n標準のカメラアプリで QR コードを読み取ってください。":
         "In-app scanning isn't available on this iPhone.\nScan the QR code with the Camera app.",
     "QR コードを読み取る": "Scan QR Code",

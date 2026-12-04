@@ -80,6 +80,7 @@ internal sealed class StreamServer : IAsyncDisposable
         app.MapGet("/v1/info", () => Results.Json(new { app = "takomic", v = 1, id = _store.HostId }));
         app.Map("/v1/pair", HandlePair);
         app.Map("/v1/stream", HandleStream);
+        app.Map("/v1/invite", HandleInvite);
         await app.StartAsync();
         _app = app;
         var addr = app.Urls.FirstOrDefault() ?? "";
@@ -148,6 +149,38 @@ internal sealed class StreamServer : IAsyncDisposable
             type = "paired", hostId = _store.HostId, hostName = Environment.MachineName, secret,
         });
         Paired?.Invoke(deviceName);
+    }
+
+    /// <summary>
+    /// A paired phone asks for a one-time pairing URL to show as a QR code, so another phone can
+    /// be added without going to the PC (docs/protocol.md §3.3). Same token rules as the PC's QR.
+    /// </summary>
+    private async Task HandleInvite(HttpContext ctx)
+    {
+        if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
+        using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
+        var obj = Parse(await ReceiveTextAsync(ws, TimeSpan.FromSeconds(15)));
+        if (obj?["type"]?.GetValue<string>() != "invite")
+        {
+            await CloseAsync(ws, new { type = "error", code = "bad_request" });
+            return;
+        }
+        var device = _store.Authenticate(obj["deviceId"]?.GetValue<string>() ?? "",
+                                         obj["secret"]?.GetValue<string>() ?? "");
+        if (device == null)
+        {
+            Log.Warn($"invite rejected (unpaired) from {ctx.Connection.RemoteIpAddress}");
+            await CloseAsync(ws, new { type = "error", code = "unpaired" });
+            return;
+        }
+        var token = _store.NewToken(out var expires);
+        Log.Info($"invite issued to {device.Name}");
+        await CloseAsync(ws, new
+        {
+            type = "invite",
+            uri = PairForm.PairUri(_store, _identity, Port, token),
+            expiresIn = (int)Math.Round((expires - DateTime.UtcNow).TotalSeconds),
+        });
     }
 
     private async Task HandleStream(HttpContext ctx)
