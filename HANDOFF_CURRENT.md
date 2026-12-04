@@ -12,7 +12,9 @@
 - **旧サイト takomic.shibehasu.com**：Worker `takomic-site` を**転送専用**に置き換えてデプロイ（`site/src/worker.js`）。/ ・/support/・/privacy/ は Pages へ、/download/* は Releases へ 301。確認済み。R2 バケット `takomic-downloads` とサブドメインは残っている。**消すのは App Store の URL を書き換えたあと、ユーザーに確認してから**
 - 会社名が残る所：App Store の販売元「Shibehasu Inc.」（Apple のアカウント名なので変えられない）、NOTICE と csproj の著作権表記（法的な権利者なので残した）、bundle ID `jp.shibehasu.koemic`（変えられない）
 - iOS 1.0.2 は 2026-11-28 に公開済み（App Store の lookup で確認）。PC の QR を iPhone 17 用に表示した（12/04）
-- **次の一手**：App Store Connect で URL を書き換える（プライバシーポリシー URL はアプリ単位でいつでも可。サポート URL・マーケティング URL・説明文の中のダウンロード先は版ごとなので 1.0.3 で）。新しい値は `docs/appstore_metadata.md`。そのあと 1.0.3（ビルド 202611272000）を審査に出す。Mac の Chrome（Claude 拡張）が必要
+- **iOS 1.0.3 を審査に提出（2026-12-04 18:57 JST ごろ、ビルド 202611272000、Waiting for Review、自動公開）**。同時に App Store の URL を GitHub 側へ：サポート `…github.io/takomic/support/`、マーケティング `…github.io/takomic/`、プライバシーポリシー `…/privacy/`（英語は `#en`。プライバシーポリシー URL は新しい版でしか変えられず、この提出に含まれた）。説明文（日英）のダウンロード先と「タップ」→「長押し」、3D とオープンソースの1行、新機能（日英）、審査メモのダウンロード先を Releases に書き換え。著作権欄「2026 Shibehasu Inc.」はそのまま
+- **次の一手**：1.0.3 の審査結果を待つ。公開されたら、旧サイト takomic.shibehasu.com（Worker・カスタムドメイン・R2 `takomic-downloads`）の撤去をユーザーに確認してから行う。`docs/appstore_metadata.md` の新機能と説明文の追記分は未反映（App Store Connect 側が正）
+- カメラ機能（iPhone を PC のカメラにも）はユーザーの発案。別セッションで Windows 11 仮想カメラの試作中（ブランチ `camera-spike`、計画は `docs/camera_plan.md` に書く予定）
 
 ## 以前（2026-11-25〜27）
 - **「送信中」なのに音が届かない不具合を修正（iOS 1.0.2・Windows 0.2.3）。** 原因：マイク・ノイズ抑制（voice processing）・スピーカーが全部オンだと、iPhone の AVAudioEngine は開始から約0.4秒で構成変更の通知とともに止まる（iPhone 13・iOS 26 で毎回再現）。旧コードは開始後1秒以内の通知を無視していたので止まったまま「送信中」を表示し、PC 側も2秒ごとの ping だけで「受信中」としていた。対策：
