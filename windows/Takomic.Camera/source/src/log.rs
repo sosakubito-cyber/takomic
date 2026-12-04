@@ -46,13 +46,23 @@ pub fn write(msg: &str) {
         .chain(Some(0))
         .collect();
     unsafe { OutputDebugStringW(PCWSTR(w.as_ptr())) };
-    if let Some(path) = log_path() {
-        if let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-        {
-            let _ = f.write_all(line.as_bytes());
-        }
+    let open = |p: &PathBuf| std::fs::OpenOptions::new().create(true).append(true).open(p);
+    // Sandboxed clients (the Camera app runs in an AppContainer) cannot write
+    // to ProgramData; fall back to their own temp folder.
+    let file = log_path()
+        .and_then(|p| open(p).ok())
+        .or_else(|| open(&std::env::temp_dir().join("TakomicCamera.log")).ok());
+    if let Some(mut f) = file {
+        let _ = f.write_all(line.as_bytes());
     }
+}
+
+/// Describes a KS property/method/event request for the log.
+pub fn ks(kind: &str, who: &str, id: *const windows::Win32::Media::KernelStreaming::KSIDENTIFIER) {
+    if id.is_null() {
+        write(&format!("{who}::{kind} (null)"));
+        return;
+    }
+    let k = unsafe { (*id).Anonymous.Anonymous };
+    write(&format!("{who}::{kind} set {:?} id {} flags {:#x}", k.Set, k.Id, k.Flags));
 }

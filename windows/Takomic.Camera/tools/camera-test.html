@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>Camera test</title>
+<style>body{font:14px system-ui;margin:16px;background:#111;color:#eee}video{width:640px;border:1px solid #444}</style>
+<h3>Browser camera test (getUserMedia)</h3>
+<div>Devices: <select id="dev"></select> <button id="go">Start</button></div>
+<pre id="log"></pre>
+<video id="v" autoplay playsinline muted></video>
+<script>
+const log = m => document.getElementById('log').textContent += m + "\n";
+async function list() {
+  const ds = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  const sel = document.getElementById('dev'); sel.innerHTML = '';
+  ds.forEach(d => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || '(no label yet)'; sel.appendChild(o); });
+  log('videoinput: ' + ds.map(d => d.label || '?').join(' | '));
+  return ds;
+}
+async function start() {
+  const id = document.getElementById('dev').value;
+  const s = await navigator.mediaDevices.getUserMedia({video: id ? {deviceId: {exact: id}, width: 1280, height: 720} : true});
+  document.getElementById('v').srcObject = s;
+  const t = s.getVideoTracks()[0];
+  log('opened: ' + t.label + ' ' + JSON.stringify(t.getSettings()));
+  await list();
+}
+document.getElementById('go').onclick = () => start().catch(e => log('error: ' + e));
+list().then(() => start()).catch(e => log('error: ' + e));
+</script>

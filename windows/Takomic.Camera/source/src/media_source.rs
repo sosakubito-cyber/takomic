@@ -98,8 +98,8 @@ impl IMFMediaSource_Impl for MediaSource_Impl {
     }
 
     fn CreatePresentationDescriptor(&self) -> windows_core::Result<IMFPresentationDescriptor> {
-        let s = self.inner.lock().unwrap();
-        let d = s.descriptor.as_ref().ok_or(windows_core::Error::from(MF_E_SHUTDOWN))?;
+        let d = self.inner.lock().unwrap().descriptor.clone();
+        let d = d.ok_or(windows_core::Error::from(MF_E_SHUTDOWN))?;
         unsafe { d.Clone() }
     }
 
@@ -160,7 +160,8 @@ impl IMFMediaSource_Impl for MediaSource_Impl {
         if self.stream.is_running() {
             self.stream.stop()?;
         }
-        if let Some(d) = self.inner.lock().unwrap().descriptor.as_ref() {
+        let d = self.inner.lock().unwrap().descriptor.clone();
+        if let Some(d) = d {
             let _ = unsafe { d.DeselectStream(0) };
         }
         let now = PROPVARIANT::from(unsafe { MFGetSystemTime() });
@@ -173,12 +174,16 @@ impl IMFMediaSource_Impl for MediaSource_Impl {
 
     fn Shutdown(&self) -> windows_core::Result<()> {
         log::write("MediaSource::Shutdown");
-        let mut s = self.inner.lock().unwrap();
-        let q = s.queue.take().ok_or(windows_core::Error::from(MF_E_SHUTDOWN))?;
+        // Release our lock before calling Media Foundation (see MediaStream::shutdown).
+        let (q, descriptor) = {
+            let mut s = self.inner.lock().unwrap();
+            (s.queue.take(), s.descriptor.take())
+        };
+        let q = q.ok_or(windows_core::Error::from(MF_E_SHUTDOWN))?;
         let _ = unsafe { q.Shutdown() };
-        s.descriptor = None;
-        drop(s);
+        drop(descriptor);
         self.stream.shutdown();
+        log::write("MediaSource::Shutdown done");
         Ok(())
     }
 }
@@ -203,7 +208,10 @@ impl IMFMediaSourceEx_Impl for MediaSource_Impl {
 }
 
 impl IMFGetService_Impl for MediaSource_Impl {
-    fn GetService(&self, _service: *const GUID, _riid: *const GUID, ppv: *mut *mut core::ffi::c_void) -> windows_core::Result<()> {
+    fn GetService(&self, service: *const GUID, riid: *const GUID, ppv: *mut *mut core::ffi::c_void) -> windows_core::Result<()> {
+        if !service.is_null() && !riid.is_null() {
+            log::write(&format!("MediaSource::GetService {:?} {:?}", unsafe { *service }, unsafe { *riid }));
+        }
         if !ppv.is_null() {
             unsafe { *ppv = core::ptr::null_mut() };
         }
@@ -236,18 +244,21 @@ impl IMFSampleAllocatorControl_Impl for MediaSource_Impl {
 
 impl IKsControl_Impl for MediaSource_Impl {
     fn KsProperty(&self, p: *const KSIDENTIFIER, _: u32, _: *mut core::ffi::c_void, _: u32, ret: *mut u32) -> windows_core::Result<()> {
+        log::ks("KsProperty", "MediaSource", p);
         if p.is_null() || ret.is_null() {
             return Err(E_POINTER.into());
         }
         Err(NOT_SUPPORTED.into())
     }
     fn KsMethod(&self, m: *const KSIDENTIFIER, _: u32, _: *mut core::ffi::c_void, _: u32, ret: *mut u32) -> windows_core::Result<()> {
+        log::ks("KsMethod", "MediaSource", m);
         if m.is_null() || ret.is_null() {
             return Err(E_POINTER.into());
         }
         Err(NOT_SUPPORTED.into())
     }
-    fn KsEvent(&self, _: *const KSIDENTIFIER, _: u32, _: *mut core::ffi::c_void, _: u32, ret: *mut u32) -> windows_core::Result<()> {
+    fn KsEvent(&self, e: *const KSIDENTIFIER, _: u32, _: *mut core::ffi::c_void, _: u32, ret: *mut u32) -> windows_core::Result<()> {
+        log::ks("KsEvent", "MediaSource", e);
         if ret.is_null() {
             return Err(E_POINTER.into());
         }

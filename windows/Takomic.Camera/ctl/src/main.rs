@@ -11,11 +11,12 @@
 //! (install-camera.cmd, run as administrator).
 
 mod selftest;
+mod winrt_test;
 
 use std::io::{BufRead, Write};
 use std::time::Duration;
 
-use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::Media::MediaFoundation::{
     MFCreateVirtualCamera, MFShutdown, MFStartup, MFVirtualCameraAccess_CurrentUser,
     MFVirtualCameraLifetime_Session, MFVirtualCameraType_SoftwareCameraSource, MFSTARTUP_FULL,
@@ -23,7 +24,7 @@ use windows::Win32::Media::MediaFoundation::{
 };
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
 use windows::Win32::System::Threading::{
-    CreateEventW, OpenEventW, SetEvent, WaitForSingleObject, EVENT_MODIFY_STATE,
+    CreateEventW, CreateMutexW, OpenEventW, SetEvent, WaitForSingleObject, EVENT_MODIFY_STATE,
 };
 use windows_core::{w, HSTRING};
 
@@ -43,6 +44,20 @@ fn main() {
                 Ok(()) => 0,
                 Err(e) => {
                     eprintln!("list failed: {e} ({:?})", e.code());
+                    1
+                }
+            }
+        }
+        Some("winrt") => {
+            unsafe {
+                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            }
+            let exclusive = args.iter().any(|a| a == "exclusive");
+            let gpu = args.iter().any(|a| a == "gpu");
+            match winrt_test::run(exclusive, gpu) {
+                Ok(()) => 0,
+                Err(e) => {
+                    eprintln!("winrt test failed: {e} ({:?})", e.code());
                     1
                 }
             }
@@ -110,6 +125,15 @@ fn run(limit: Option<Duration>) -> i32 {
 }
 
 unsafe fn run_camera(limit: Option<Duration>) -> i32 {
+    // One instance only: a second MFCreateVirtualCamera with the same source
+    // fails and would leave a window waiting for Enter.
+    let _single = match CreateMutexW(None, true, w!("Local\\TakomicCameraSingleInstance")) {
+        Ok(h) if GetLastError() != ERROR_ALREADY_EXISTS => h,
+        _ => {
+            eprintln!("Takomic Camera is already running.");
+            return 5;
+        }
+    };
     let stop_event = match CreateEventW(None, true, false, w!("Local\\TakomicCameraStop")) {
         Ok(h) => h,
         Err(e) => {

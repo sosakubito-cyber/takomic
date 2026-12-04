@@ -153,6 +153,7 @@ impl MediaStream {
             s.format,
             s.allocator.is_some()
         ));
+        drop(s);
         unsafe { queue.QueueEventParamVar(MEStreamStarted.0 as u32, &GUID::zeroed(), S_OK, core::ptr::null())? };
         Ok(())
     }
@@ -160,27 +161,44 @@ impl MediaStream {
     pub fn stop(&self) -> windows_core::Result<()> {
         let mut s = self.inner.lock().unwrap();
         let queue = s.queue.clone().ok_or(windows_core::Error::from(MF_E_SHUTDOWN))?;
-        if let Some(a) = s.allocator.clone() {
-            if s.allocator_ready {
-                let _ = unsafe { a.UninitializeSampleAllocator() };
-                s.allocator_ready = false;
-            }
-        }
+        let allocator = if s.allocator_ready { s.allocator.clone() } else { None };
+        s.allocator_ready = false;
         s.state = MF_STREAM_STATE_STOPPED;
         log::write(&format!("MediaStream::stop after {} frames", s.frames));
+        drop(s);
+        if let Some(a) = allocator {
+            let _ = unsafe { a.UninitializeSampleAllocator() };
+        }
         unsafe { queue.QueueEventParamVar(MEStreamStopped.0 as u32, &GUID::zeroed(), S_OK, core::ptr::null())? };
         Ok(())
     }
 
     pub fn shutdown(&self) {
-        let mut s = self.inner.lock().unwrap();
-        if let Some(q) = s.queue.take() {
+        // Take everything out under the lock, then release it before calling
+        // Media Foundation: the queue's Shutdown can wait for a callback that
+        // itself needs our lock (EndGetEvent), which would deadlock and leave
+        // the Frame Server service stuck in STOP_PENDING.
+        let (queue, source, allocator) = {
+            let mut s = self.inner.lock().unwrap();
+            s.allocator_ready = false;
+            s.state = MF_STREAM_STATE_STOPPED;
+            (s.queue.take(), s.source.take(), s.allocator.take())
+        };
+        if let Some(q) = queue {
             let _ = unsafe { q.Shutdown() };
         }
-        s.source = None;
-        s.allocator = None;
-        s.allocator_ready = false;
-        s.state = MF_STREAM_STATE_STOPPED;
+        drop(source);
+        drop(allocator);
+        log::write("MediaStream::shutdown done");
+    }
+
+    fn queue(&self) -> windows_core::Result<IMFMediaEventQueue> {
+        self.inner
+            .lock()
+            .unwrap()
+            .queue
+            .clone()
+            .ok_or(MF_E_SHUTDOWN.into())
     }
 }
 
@@ -229,8 +247,7 @@ delegate_attributes!(MediaStream_Impl);
 
 impl IMFMediaEventGenerator_Impl for MediaStream_Impl {
     fn GetEvent(&self, flags: MEDIA_EVENT_GENERATOR_GET_EVENT_FLAGS) -> windows_core::Result<IMFMediaEvent> {
-        let q = self.inner.lock().unwrap().queue.clone();
-        let q = q.ok_or(windows_core::Error::from(MF_E_SHUTDOWN))?;
+        let q = self.queue()?;
         unsafe { q.GetEvent(flags.0 as u32) }
     }
 
@@ -239,14 +256,12 @@ impl IMFMediaEventGenerator_Impl for MediaStream_Impl {
         callback: Option<&IMFAsyncCallback>,
         state: Option<&IUnknown>,
     ) -> windows_core::Result<()> {
-        let s = self.inner.lock().unwrap();
-        let q = s.queue.as_ref().ok_or(windows_core::Error::from(MF_E_SHUTDOWN))?;
+        let q = self.queue()?;
         unsafe { q.BeginGetEvent(callback, state) }
     }
 
     fn EndGetEvent(&self, result: Option<&IMFAsyncResult>) -> windows_core::Result<IMFMediaEvent> {
-        let s = self.inner.lock().unwrap();
-        let q = s.queue.as_ref().ok_or(windows_core::Error::from(MF_E_SHUTDOWN))?;
+        let q = self.queue()?;
         unsafe { q.EndGetEvent(result) }
     }
 
@@ -257,8 +272,7 @@ impl IMFMediaEventGenerator_Impl for MediaStream_Impl {
         hr: HRESULT,
         value: *const windows_core::PROPVARIANT,
     ) -> windows_core::Result<()> {
-        let s = self.inner.lock().unwrap();
-        let q = s.queue.as_ref().ok_or(windows_core::Error::from(MF_E_SHUTDOWN))?;
+        let q = self.queue()?;
         unsafe { q.QueueEventParamVar(met, ext, hr, value) }
     }
 }
@@ -344,18 +358,21 @@ impl IMFMediaStream2_Impl for MediaStream_Impl {
 
 impl IKsControl_Impl for MediaStream_Impl {
     fn KsProperty(&self, p: *const KSIDENTIFIER, _: u32, _: *mut core::ffi::c_void, _: u32, ret: *mut u32) -> windows_core::Result<()> {
+        log::ks("KsProperty", "MediaStream", p);
         if p.is_null() || ret.is_null() {
             return Err(E_POINTER.into());
         }
         Err(NOT_SUPPORTED.into())
     }
     fn KsMethod(&self, m: *const KSIDENTIFIER, _: u32, _: *mut core::ffi::c_void, _: u32, ret: *mut u32) -> windows_core::Result<()> {
+        log::ks("KsMethod", "MediaStream", m);
         if m.is_null() || ret.is_null() {
             return Err(E_POINTER.into());
         }
         Err(NOT_SUPPORTED.into())
     }
-    fn KsEvent(&self, _: *const KSIDENTIFIER, _: u32, _: *mut core::ffi::c_void, _: u32, ret: *mut u32) -> windows_core::Result<()> {
+    fn KsEvent(&self, e: *const KSIDENTIFIER, _: u32, _: *mut core::ffi::c_void, _: u32, ret: *mut u32) -> windows_core::Result<()> {
+        log::ks("KsEvent", "MediaStream", e);
         if ret.is_null() {
             return Err(E_POINTER.into());
         }

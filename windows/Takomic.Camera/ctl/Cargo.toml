@@ -17,5 +17,12 @@ windows = { version = "0.58", features = [
   "Win32_System_LibraryLoader",
   "Win32_System_Variant",
   "Win32_Media_DirectShow",
+  "Foundation",
+  "Foundation_Collections",
+  "Media_Capture",
+  "Media_Capture_Frames",
+  "Media_MediaProperties",
+  "Graphics_Imaging",
+  "Devices_Enumeration",
   "Win32_Security",
 ] }
