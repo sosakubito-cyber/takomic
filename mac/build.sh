@@ -27,7 +27,7 @@ while (( $# )); do
   shift
 done
 
-OUT=build
+OUT=${OUT:-build}
 MIN_OS=13.0
 mkdir -p "$OUT"
 

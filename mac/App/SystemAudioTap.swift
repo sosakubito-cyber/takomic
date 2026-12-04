@@ -108,7 +108,7 @@ enum CoreAudioHelp {
                        scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal, _ value: inout T) -> OSStatus {
         var addr = AudioObjectPropertyAddress(mSelector: sel, mScope: scope, mElement: kAudioObjectPropertyElementMain)
         var size = UInt32(MemoryLayout<T>.size)
-        return AudioObjectGetPropertyData(obj, &addr, 0, nil, &size, &value)
+        return withUnsafeMutableBytes(of: &value) { AudioObjectGetPropertyData(obj, &addr, 0, nil, &size, $0.baseAddress!) }
     }
 
     static func string(_ obj: AudioObjectID, _ sel: AudioObjectPropertySelector) -> String? {
