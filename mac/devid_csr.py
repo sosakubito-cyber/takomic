@@ -124,5 +124,15 @@ def import_all() -> None:
     sys.exit(0 if ok else 1)
 
 
+def ready() -> None:
+    """Exit 0 when both downloaded certificates are there (to wait for them)."""
+    for kind in KINDS:
+        key_path = os.path.join(KEYS, f"{kind}.key")
+        key = serialization.load_pem_private_key(open(key_path, "rb").read(), None)
+        if not os.path.exists(os.path.join(KEYS, f"{kind}.cer")) and not find_downloaded(key):
+            sys.exit(1)
+    print("both certificates downloaded")
+
+
 if __name__ == "__main__":
-    {"csr": make_csrs, "import": import_all}[sys.argv[1] if len(sys.argv) > 1 else "csr"]()
+    {"csr": make_csrs, "import": import_all, "ready": ready}[sys.argv[1] if len(sys.argv) > 1 else "csr"]()
