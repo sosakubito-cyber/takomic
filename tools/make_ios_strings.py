@@ -19,7 +19,6 @@ EN = {
     "別の PC につなぐ": "Connect to another PC",
     "この PC との登録を解除": "Unpair this PC",
     "その他の操作": "More actions",
-    "「%@」とつながっています": "Paired with “%@”",
     "マイクを停止": "Stop the microphone",
     "マイクを開始": "Start the microphone",
     "マイク オフ": "Mic off",
@@ -58,6 +57,14 @@ EN = {
     "たこ焼きを長押しして、PC で音声入力（Win + H）など": "Press and hold the takoyaki, then use voice typing (Win + H) on the PC",
     "PC（または登録済みの iPhone）に出ている QR コードを枠に入れてください":
         "Point at the QR code shown on the PC (or on an iPhone that is already paired)",
+    # PC switching
+    "つなぐ PC": "PC TO USE",
+    "使用中": "In use",
+    "つなぐ PC を切り替えます": "Switches to another PC",
+    "「%@」の登録を解除": "Remove “%@”",
+    "「%@」の登録を解除しますか？": "Remove “%@”?",
+    "「%@」に切り替えました": "Switched to “%@”",
+    "「%@」の登録を解除しました": "Removed “%@”",
     # InviteSheet
     "別の iPhone を追加（QR を表示）": "Add another iPhone (show QR code)",
     "別の iPhone を追加": "Add Another iPhone",

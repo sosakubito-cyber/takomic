@@ -18,6 +18,7 @@ final class MicStreamer: NSObject, ObservableObject {
     @Published private(set) var bufferMs: Double?
     @Published private(set) var level: Float = 0
     @Published private(set) var pairedHost: PairedHost?
+    @Published private(set) var knownHosts: [PairedHost] = []   // every remembered PC, active one included
     @Published private(set) var pairingInProgress = false
     @Published var voiceProcessing: Bool {
         didSet { UserDefaults.standard.set(voiceProcessing, forKey: Keys.vp) }
@@ -113,6 +114,7 @@ final class MicStreamer: NSObject, ObservableObject {
             pairedHost = host
             self.secret = secret
         }
+        knownHosts = PairingStore.all()
         #if DEBUG
         // Simulator tests: pair without the "Open in Takomic?" prompt of `simctl openurl`.
         let args = ProcessInfo.processInfo.arguments
@@ -203,6 +205,7 @@ final class MicStreamer: NSObject, ObservableObject {
                                           hostName: obj?["hostName"] as? String ?? offer.hostName,
                                           hosts: hosts, port: offer.port, fingerprint: offer.fingerprint)
                     PairingStore.save(host, secret: secret)
+                    self.knownHosts = PairingStore.all()
                     self.pairedHost = host
                     self.secret = secret
                     self.pairingInProgress = false
@@ -262,13 +265,51 @@ final class MicStreamer: NSObject, ObservableObject {
         }
     }
 
+    /// Forgets the active PC. If other PCs are remembered, switches to the next one (mic off).
     func unpair() {
+        guard let current = pairedHost else { return }
         isOn = false
         teardown()
-        PairingStore.clear()
-        pairedHost = nil
-        secret = nil
-        setStatus("PC との登録を解除しました")
+        PairingStore.remove(current.hostId)
+        knownHosts = PairingStore.all()
+        if let (next, s) = PairingStore.load() {
+            pairedHost = next
+            secret = s
+            setStatus("「\(current.hostName)」の登録を解除しました")
+        } else {
+            pairedHost = nil
+            secret = nil
+            setStatus("PC との登録を解除しました")
+        }
+    }
+
+    /// Forgets a PC that is not the active one.
+    func forget(_ hostId: String) {
+        guard hostId != pairedHost?.hostId else { unpair(); return }
+        PairingStore.remove(hostId)
+        knownHosts = PairingStore.all()
+    }
+
+    /// Connects to another remembered PC. The mic and "Hear the PC" stay as they were.
+    func switchTo(_ hostId: String) {
+        guard hostId != pairedHost?.hostId, !isDemo,
+              let host = PairingStore.all().first(where: { $0.hostId == hostId }),   // freshest addresses
+              let s = PairingStore.secret(for: hostId) else { return }
+        let wasOn = isOn
+        isOn = false
+        teardown()
+        PairingStore.setActive(hostId)
+        pairedHost = host
+        secret = s
+        pinMismatch = false
+        hostBusy = false
+        reconnectAttempt = 0
+        setStatus("「\(host.hostName)」に切り替えました")
+        if wasOn {
+            start()
+        } else if listen {
+            listenChanged()
+        }
     }
 
     // MARK: public controls

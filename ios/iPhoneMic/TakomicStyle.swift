@@ -11,6 +11,7 @@ enum TakomicColor {
     static let kin = Color(red: 0.88, green: 0.72, blue: 0.44)          // 金
     static let kinari = Color(red: 0.97, green: 0.94, blue: 0.87)       // 生成り
     static let ink = aiDeep
+    static let danger = Color(red: 1, green: 0.62, blue: 0.6)           // warnings and "remove"
     static let shuGradient = LinearGradient(colors: [shu, shuDeep], startPoint: .topLeading, endPoint: .bottomTrailing)
 }
 
@@ -95,22 +96,6 @@ struct TakomicPrimaryButtonStyle: ButtonStyle {
             .overlay(Capsule().stroke(TakomicColor.kin.opacity(0.45), lineWidth: 1))
             .shadow(color: TakomicColor.shu.opacity(isEnabled ? 0.40 : 0), radius: 14, y: 6)
             .opacity(isEnabled ? 1 : 0.45)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
-    }
-}
-
-/// Second-rank action: a lacquer capsule with white text (the same shape as the primary button).
-struct TakomicSecondaryButtonStyle: ButtonStyle {
-    var destructive = false
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.headline)
-            .foregroundStyle(destructive ? Color(red: 1, green: 0.62, blue: 0.6) : TakomicColor.kinari)
-            .frame(maxWidth: .infinity).frame(minHeight: 52)
-            .padding(.horizontal, 18)
-            .background(TakomicColor.aiDeep.opacity(0.85), in: Capsule())
-            .overlay(Capsule().stroke(TakomicColor.kin.opacity(0.35), lineWidth: 1))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }

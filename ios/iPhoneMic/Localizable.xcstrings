@@ -301,16 +301,6 @@
         }
       }
     },
-    "「%@」とつながっています": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paired with “%@”"
-          }
-        }
-      }
-    },
     "「%@」とつながりました": {
       "localizations": {
         "en": {
@@ -321,12 +311,52 @@
         }
       }
     },
+    "「%@」に切り替えました": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switched to “%@”"
+          }
+        }
+      }
+    },
     "「%@」に接続中…": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Connecting to “%@”…"
+          }
+        }
+      }
+    },
+    "「%@」の登録を解除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove “%@”"
+          }
+        }
+      }
+    },
+    "「%@」の登録を解除しました": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removed “%@”"
+          }
+        }
+      }
+    },
+    "「%@」の登録を解除しますか？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove “%@”?"
           }
         }
       }
@@ -417,6 +447,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Press and hold the takoyaki to start"
+          }
+        }
+      }
+    },
+    "つなぐ PC": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC TO USE"
+          }
+        }
+      }
+    },
+    "つなぐ PC を切り替えます": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switches to another PC"
           }
         }
       }
@@ -607,6 +657,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Another app is using audio (resumes automatically when it's done)"
+          }
+        }
+      }
+    },
+    "使用中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In use"
           }
         }
       }

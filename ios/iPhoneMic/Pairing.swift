@@ -36,9 +36,12 @@ struct PairingOffer {
     }
 }
 
-/// Persists the paired host (UserDefaults) and its secret (Keychain).
+/// Persists the paired PCs (UserDefaults) and one secret per PC (Keychain, keyed by hostId).
+/// Several PCs can be remembered; one of them is active (the one the phone connects to).
 enum PairingStore {
-    private static let hostKey = "pairedHost"
+    private static let hostsKey = "pairedHosts"
+    private static let activeKey = "activeHostId"
+    private static let legacyHostKey = "pairedHost"   // 1.0.3 and earlier: a single PC
     private static let deviceKey = "deviceId"
     private static let service = "jp.shibehasu.koemic.secret"
 
@@ -49,26 +52,76 @@ enum PairingStore {
         return id
     }
 
+    /// All remembered PCs, in the order they were added. Only PCs whose secret is still in the
+    /// Keychain count.
+    static func all() -> [PairedHost] {
+        migrateLegacy()
+        guard let data = UserDefaults.standard.data(forKey: hostsKey),
+              let hosts = try? JSONDecoder().decode([PairedHost].self, from: data) else { return [] }
+        return hosts.filter { readSecret(account: $0.hostId) != nil }
+    }
+
+    /// The active PC and its secret.
     static func load() -> (PairedHost, String)? {
-        guard let data = UserDefaults.standard.data(forKey: hostKey),
-              let host = try? JSONDecoder().decode(PairedHost.self, from: data),
+        let hosts = all()
+        let activeId = UserDefaults.standard.string(forKey: activeKey)
+        guard let host = hosts.first(where: { $0.hostId == activeId }) ?? hosts.first,
               let secret = readSecret(account: host.hostId) else { return nil }
         return (host, secret)
     }
 
+    static func secret(for hostId: String) -> String? { readSecret(account: hostId) }
+
+    /// Adds or updates a PC (same hostId = same PC). A new secret means a new pairing, which
+    /// also makes that PC the active one.
     static func save(_ host: PairedHost, secret: String? = nil) {
-        if let data = try? JSONEncoder().encode(host) {
-            UserDefaults.standard.set(data, forKey: hostKey)
+        var hosts = all()
+        if let i = hosts.firstIndex(where: { $0.hostId == host.hostId }) {
+            hosts[i] = host
+        } else {
+            hosts.append(host)
         }
-        if let secret { writeSecret(secret, account: host.hostId) }
+        if let secret {
+            writeSecret(secret, account: host.hostId)
+            setActive(host.hostId)
+        }
+        write(hosts)
     }
 
-    static func clear() {
-        if let data = UserDefaults.standard.data(forKey: hostKey),
-           let host = try? JSONDecoder().decode(PairedHost.self, from: data) {
-            deleteSecret(account: host.hostId)
+    static func setActive(_ hostId: String) {
+        UserDefaults.standard.set(hostId, forKey: activeKey)
+    }
+
+    /// Forgets one PC. If it was the active one, the first remaining PC becomes active.
+    static func remove(_ hostId: String) {
+        deleteSecret(account: hostId)
+        let hosts = all().filter { $0.hostId != hostId }
+        write(hosts)
+        if UserDefaults.standard.string(forKey: activeKey) == hostId {
+            if let next = hosts.first { setActive(next.hostId) } else {
+                UserDefaults.standard.removeObject(forKey: activeKey)
+            }
         }
-        UserDefaults.standard.removeObject(forKey: hostKey)
+    }
+
+    private static func write(_ hosts: [PairedHost]) {
+        if let data = try? JSONEncoder().encode(hosts) {
+            UserDefaults.standard.set(data, forKey: hostsKey)
+        }
+    }
+
+    /// Moves the single PC of 1.0.3 and earlier into the list, once.
+    private static func migrateLegacy() {
+        let d = UserDefaults.standard
+        guard d.data(forKey: hostsKey) == nil else { return }
+        if let data = d.data(forKey: legacyHostKey),
+           let host = try? JSONDecoder().decode(PairedHost.self, from: data) {
+            if let list = try? JSONEncoder().encode([host]) { d.set(list, forKey: hostsKey) }
+            d.set(host.hostId, forKey: activeKey)
+        } else if let empty = try? JSONEncoder().encode([PairedHost]()) {
+            d.set(empty, forKey: hostsKey)
+        }
+        d.removeObject(forKey: legacyHostKey)
     }
 
     private static func base(_ account: String) -> [String: Any] {

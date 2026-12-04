@@ -8,6 +8,8 @@ struct ContentView: View {
     @State private var confirmUnpair = false
     @State private var inviting = false
     @State private var showingMore = false
+    @State private var choosingPC = false
+    @State private var forgetting: PairedHost?
 
     var body: some View {
         GeometryReader { geo in
@@ -30,18 +32,21 @@ struct ContentView: View {
                 mic.pair(with: url)
             }
         }
-        .sheet(isPresented: $showingMore) {
-            MoreActionsSheet(
-                hostName: mic.pairedHost?.hostName ?? "PC",
-                invite: { showingMore = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { inviting = true } },
-                otherPC: { showingMore = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { scanning = true } },
-                unpair: { showingMore = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { confirmUnpair = true } })
-        }
         .sheet(isPresented: $inviting) {
             InviteSheet().environmentObject(mic)
         }
         .confirmationDialog("この PC との登録を解除しますか？", isPresented: $confirmUnpair, titleVisibility: .visible) {
             Button("解除する", role: .destructive) { mic.unpair() }
+        } message: {
+            Text("もう一度使うには、PC で QR コードを出して読み取ります。")
+        }
+        .confirmationDialog("「\(forgetting?.hostName ?? "PC")」の登録を解除しますか？",
+                            isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }),
+                            titleVisibility: .visible) {
+            Button("解除する", role: .destructive) {
+                if let h = forgetting { mic.forget(h.hostId) }
+                forgetting = nil
+            }
         } message: {
             Text("もう一度使うには、PC で QR コードを出して読み取ります。")
         }
@@ -55,8 +60,9 @@ struct ContentView: View {
             Text(verbatim: "Takomic").font(TakomicFont.mincho(22)).foregroundStyle(TakomicColor.kinari)
             Spacer()
             if mic.pairedHost != nil {
-                // The app's own sheet, not a system Menu: the system draws menu items in a dim
-                // style on this dark screen, which read as disabled (user feedback 2026-12-04).
+                // A popover at the top right with the app's own buttons, not a system Menu: the
+                // system draws menu items in a dim style on this dark screen, which read as
+                // disabled (user feedback 2026-12-04).
                 Button { showingMore = true } label: {
                     Image(systemName: "ellipsis")
                         .font(.body.weight(.semibold)).foregroundStyle(TakomicColor.kinari)
@@ -64,9 +70,21 @@ struct ContentView: View {
                         .takomicGlass(cornerRadius: 19)
                 }
                 .accessibilityLabel("その他の操作")
+                .popover(isPresented: $showingMore, arrowEdge: .top) {
+                    MoreActionsMenu(
+                        invite: { showingMore = false; later { inviting = true } },
+                        addPC: { showingMore = false; later { scanning = true } },
+                        unpair: { showingMore = false; later { confirmUnpair = true } })
+                    .presentationCompactAdaptation(.popover)
+                }
             }
         }
         .frame(height: 48)
+    }
+
+    /// Runs after a popover has closed, so the next sheet or dialog can appear.
+    private func later(_ action: @escaping () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: action)
     }
 
     // MARK: Paired: the takoyaki is the switch
@@ -89,7 +107,16 @@ struct ContentView: View {
                 .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.8)
                 .padding(.top, 6).padding(.horizontal, 8)
             Spacer(minLength: 10)
-            pcCard(host)
+            Button { choosingPC = true } label: { pcCard(host) }
+                .buttonStyle(.plain)
+                .accessibilityHint("つなぐ PC を切り替えます")
+                .popover(isPresented: $choosingPC, arrowEdge: .bottom) {
+                    PCPicker(hosts: mic.knownHosts, activeId: host.hostId,
+                             choose: { id in choosingPC = false; mic.switchTo(id) },
+                             forget: { h in choosingPC = false; later { forgetting = h } },
+                             add: { choosingPC = false; later { scanning = true } })
+                    .presentationCompactAdaptation(.popover)
+                }
             settingsCard.padding(.top, 10).padding(.bottom, 8)
         }
     }
@@ -148,7 +175,10 @@ struct ContentView: View {
                     metric("PC 側の待ち", mic.bufferMs)
                 }
             }
+            Image(systemName: "chevron.up.chevron.down")   // tap to switch PCs
+                .font(.caption.weight(.semibold)).foregroundStyle(TakomicColor.kinari.opacity(0.5))
         }
+        .contentShape(Rectangle())
         .padding(.horizontal, 14).padding(.vertical, 12)
         .takomicGlass()
     }
@@ -272,29 +302,103 @@ struct ContentView: View {
     }
 }
 
-/// The rarely used actions, as full-strength buttons in the app's own style.
-private struct MoreActionsSheet: View {
-    var hostName: String
+/// One row of a popover menu: white text and icon at full strength (never dimmed).
+private struct MenuRow: View {
+    var title: LocalizedStringKey
+    var icon: String
+    var destructive = false
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.body).frame(width: 24)
+                    .foregroundStyle(destructive ? TakomicColor.danger : TakomicColor.kin)
+                Text(title).font(.body)
+                    .foregroundStyle(destructive ? TakomicColor.danger : TakomicColor.kinari)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16).frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct MenuDivider: View {
+    var body: some View { Rectangle().fill(TakomicColor.kin.opacity(0.16)).frame(height: 1) }
+}
+
+/// The rarely used actions, shown at the top right like a menu, in the app's own colors.
+private struct MoreActionsMenu: View {
     var invite: () -> Void
-    var otherPC: () -> Void
+    var addPC: () -> Void
     var unpair: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text("「\(hostName)」とつながっています")
-                .font(.footnote).foregroundStyle(TakomicColor.kinari.opacity(0.7))
-                .lineLimit(1).minimumScaleFactor(0.8)
-                .padding(.bottom, 4)
-            Button(action: invite) { Label("別の iPhone を追加（QR を表示）", systemImage: "qrcode") }
-                .buttonStyle(TakomicPrimaryButtonStyle())
-            Button(action: otherPC) { Label("別の PC につなぐ", systemImage: "qrcode.viewfinder") }
-                .buttonStyle(TakomicSecondaryButtonStyle())
-            Button(action: unpair) { Label("この PC との登録を解除", systemImage: "xmark.circle") }
-                .buttonStyle(TakomicSecondaryButtonStyle(destructive: true))
+        VStack(spacing: 0) {
+            MenuRow(title: "別の iPhone を追加（QR を表示）", icon: "qrcode", action: invite)
+            MenuDivider()
+            MenuRow(title: "PC を追加（QR コードを読む）", icon: "qrcode.viewfinder", action: addPC)
+            MenuDivider()
+            MenuRow(title: "この PC との登録を解除", icon: "xmark.circle", destructive: true, action: unpair)
         }
-        .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 12)
-        .presentationDetents([.height(310)])
-        .presentationDragIndicator(.visible)
+        .padding(.vertical, 6)
+        .frame(width: 300)
+        .presentationBackground(TakomicColor.ink)
+        .preferredColorScheme(.dark)
+    }
+}
+
+/// The remembered PCs. Tap one to connect to it; the mic and "Hear the PC" stay as they were.
+private struct PCPicker: View {
+    var hosts: [PairedHost]
+    var activeId: String
+    var choose: (String) -> Void
+    var forget: (PairedHost) -> Void
+    var add: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("つなぐ PC")
+                .font(.caption.weight(.bold)).tracking(1.2)
+                .foregroundStyle(TakomicColor.kinari.opacity(0.6))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4)
+            ForEach(hosts, id: \.hostId) { h in
+                HStack(spacing: 0) {
+                    Button { choose(h.hostId) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "desktopcomputer").font(.body).frame(width: 24)
+                                .foregroundStyle(TakomicColor.kin)
+                            Text(h.hostName).font(.body).foregroundStyle(TakomicColor.kinari).lineLimit(1)
+                            Spacer(minLength: 0)
+                            if h.hostId == activeId {
+                                Image(systemName: "checkmark").font(.body.weight(.semibold))
+                                    .foregroundStyle(TakomicColor.shu)
+                                    .accessibilityLabel("使用中")
+                            }
+                        }
+                        .padding(.leading, 16).frame(minHeight: 48)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Button { forget(h) } label: {
+                        Image(systemName: "trash").font(.callout)
+                            .foregroundStyle(TakomicColor.kinari.opacity(0.55))
+                            .frame(width: 48, height: 48)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("「\(h.hostName)」の登録を解除")
+                }
+                MenuDivider()
+            }
+            MenuRow(title: "PC を追加（QR コードを読む）", icon: "plus.circle", action: add)
+        }
+        .padding(.bottom, 6)
+        .frame(width: 320)
         .presentationBackground(TakomicColor.ink)
         .preferredColorScheme(.dark)
     }
