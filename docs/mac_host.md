@@ -148,7 +148,7 @@ python tests/fake_phone.py stream | badfp | badsecret | invite | takeover | idle
 - Bonjour に「Takomic ＜Mac の名前＞」で登録される
 - 再起動しても証明書の指紋が変わらない（キーチェーンの鍵を読み直せる）
 
-### 確認済み（2026-12-05、配布版 0.1.1〜0.1.3、ユーザーの MacBook Air）
+### 確認済み（2026-12-05、配布版 0.1.1〜0.1.4、ユーザーの MacBook Air）
 
 - Developer ID で署名し、公証とステープルを済ませた `.pkg` を作れる（Apple の判定 Accepted、
   `spctl` は「Notarized Developer ID」）。Developer ID の証明書は、アカウント所有者が developer.apple.com で発行した
@@ -175,7 +175,12 @@ python tests/fake_phone.py stream | badfp | badsecret | invite | takeover | idle
   （`kAudioDevicePropertyDeviceIsRunningSomewhere`、マイクの許可は不要）を足した
 - メニューバーの印が見つからない：ユーザーの Mac はメニューバーのアイコンが約18個あり、ノッチの裏に4個隠れていた
   （ウィンドウの位置を `CGWindowListCopyWindowInfo` で測った。macOS 26 では他社アプリの印は Control Center が持つ）。
-  0.1.3 で、窓に印の実物と「見つからないときはノッチの裏」と書き、「Dock にも表示」を足した
+  0.1.3 で、窓に印の実物と「見つからないときはノッチの裏」と書き、「Dock にも表示」を足した。
+  0.1.4 で、メニューバーの印を SwiftUI の MenuBarExtra から AppKit の NSStatusItem（autosaveName
+  `TakomicStatusItem`）に替え、初回だけ `NSStatusItem Preferred Position TakomicStatusItem` = 275（画面の右端からの
+  距離。macOS が自分の項目に保存するのと同じ種類の値）を書く。利用者が ⌘ でドラッグして動かすと、その位置が優先される。
+  起動後に印の位置をノッチ（`NSScreen.auxiliaryTopLeftArea`／`auxiliaryTopRightArea` のあいだ）と画面の範囲と比べ、
+  隠れていたら Dock にも表示して窓で一度だけ知らせる。ユーザーの Mac では x=1058〜1096（ノッチは 646〜825）に出た
 - メニューバーの印はユーザーの指定で、たこ焼きだけ。受信中だけ湯気が立ちのぼって揺れる（8コマ、1秒に4コマ）
 - 見た目はユーザーの希望で macOS 標準（メニューの項目と、システム設定と同じ Form）。表示言語は macOS に従う
   （この Mac は英語が第一なので英語。アプリごとの言語で日本語にもできる）
