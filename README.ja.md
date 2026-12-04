@@ -51,6 +51,8 @@
 
 **あとから別の iPhone をつなぐとき**（機種変更や2台目）：すでに使っている iPhone の Takomic で、右上の「…」→「別の iPhone を追加（QR を表示）」を押し、その画面を新しい iPhone の Takomic で読み取ります（iPhone 版 1.0.4・Windows 版 0.2.5 以降）。PC からなら、Windows のタスクトレイにあるたこ焼きのアイコンを右クリック →「スマホをつなぐ（QR コードを表示）」を選び、新しい iPhone の Takomic で読み取ります。QR コードは 5 分間・1 回だけ使えます。使わなくなった iPhone は、同じメニューの「つないだスマホ…」から登録を解除できます。
 
+**複数の PC を使い分けるとき**：iPhone は、足した PC をすべて覚えておきます（「…」→「PC を追加」）。メイン画面の PC の欄を押すと、一覧から切り替えられます（iPhone 版 1.0.4 以降）。
+
 Windows からは「設定 → アプリ」、または Takomic のトレイメニューから削除できます。Windows 版の過去の版は [Releases](https://github.com/sosakubito-cyber/takomic/releases) にあります。
 
 ## しくみ
