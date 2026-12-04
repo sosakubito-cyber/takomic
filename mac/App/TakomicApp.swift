@@ -272,9 +272,16 @@ final class WindowManager: NSObject, NSWindowDelegate {
             title = L("つないだスマホ", "Paired phones")
             view = AnyView(DevicesView().environmentObject(model))
         }
-        let w = NSWindow(contentViewController: NSHostingController(rootView: view))
+        // A plain hosting view sized once: a hosting controller that keeps adjusting the window's
+        // constraints crashed AppKit ("more Update Constraints in Window passes than views").
+        let host = NSHostingView(rootView: view)
+        if #available(macOS 13.0, *) { host.sizingOptions = [] }
+        let size = host.fittingSize
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: max(size.width, 360), height: max(size.height, 200)),
+                         styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+        host.autoresizingMask = [.width, .height]
+        w.contentView = host
         w.title = title
-        w.styleMask = [.titled, .closable, .miniaturizable]
         w.isReleasedWhenClosed = false
         w.delegate = self
         w.center()
@@ -286,8 +293,8 @@ final class WindowManager: NSObject, NSWindowDelegate {
         guard let w = notification.object as? NSWindow else { return }
         for (k, v) in windows where v === w {
             windows.removeValue(forKey: k)
-            // Dropping the hosting controller ends the views, so the QR code's token is cancelled.
-            DispatchQueue.main.async { w.contentViewController = nil }
+            // Dropping the hosting view ends the views, so the QR code's token is cancelled.
+            DispatchQueue.main.async { w.contentView = nil }
         }
     }
 }
