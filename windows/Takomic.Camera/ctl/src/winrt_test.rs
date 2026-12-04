@@ -66,3 +66,61 @@ pub fn run(exclusive: bool, gpu: bool) -> windows_core::Result<()> {
     let _ = reader.StopAsync()?.get();
     Ok(())
 }
+
+/// `takomic-camera winrt-enum`: the discovery calls a camera app makes before
+/// it opens anything (device list, sensor groups, video profiles, and the
+/// device properties apps use to place and label a camera).
+pub fn enumerate() -> windows_core::Result<()> {
+    use windows::Devices::Enumeration::{DeviceClass, DeviceInformation};
+    use windows::Media::Capture::Frames::MediaFrameSourceGroup;
+    use windows::Media::Capture::MediaCapture;
+
+    let t = std::time::Instant::now();
+    let devices = DeviceInformation::FindAllAsyncDeviceClass(DeviceClass::VideoCapture)?.get()?;
+    println!("DeviceInformation(VideoCapture): {} in {:?}", devices.Size()?, t.elapsed());
+    for d in devices {
+        let id = d.Id()?;
+        let loc = d.EnclosureLocation().ok().map(|l| l.Panel().map(|p| p.0).unwrap_or(-1));
+        println!("  name={} enabled={} default={} panel={:?}", d.Name()?, d.IsEnabled()?, d.IsDefault()?, loc);
+        println!("  id={id}");
+        match MediaCapture::IsVideoProfileSupported(&id) {
+            Ok(true) => {
+                let profiles = MediaCapture::FindAllVideoProfiles(&id)?;
+                println!("  video profiles: {}", profiles.Size()?);
+                for p in profiles {
+                    let descs = p.SupportedRecordMediaDescription()?;
+                    let list: Vec<String> = descs
+                        .into_iter()
+                        .map(|m| {
+                            format!(
+                                "{}x{}@{:.0} {}",
+                                m.Width().unwrap_or(0),
+                                m.Height().unwrap_or(0),
+                                m.FrameRate().unwrap_or(0.0),
+                                m.Subtype().unwrap_or_default()
+                            )
+                        })
+                        .collect();
+                    println!("    profile {} record: {:?}", p.Id()?, list);
+                }
+            }
+            Ok(false) => println!("  video profiles: not supported"),
+            Err(e) => println!("  IsVideoProfileSupported error {e}"),
+        }
+    }
+    let t = std::time::Instant::now();
+    let groups = MediaFrameSourceGroup::FindAllAsync()?.get()?;
+    println!("MediaFrameSourceGroup: {} in {:?}", groups.Size()?, t.elapsed());
+    for g in groups {
+        println!("  group {} ({})", g.DisplayName()?, g.Id()?);
+        for s in g.SourceInfos()? {
+            println!(
+                "    source kind {:?} stream {:?} device {}",
+                s.SourceKind()?,
+                s.MediaStreamType()?,
+                s.DeviceInformation().and_then(|d| d.Name()).unwrap_or_default()
+            );
+        }
+    }
+    Ok(())
+}

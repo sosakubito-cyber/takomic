@@ -48,6 +48,18 @@ fn main() {
                 }
             }
         }
+        Some("winrt-enum") => {
+            unsafe {
+                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            }
+            match winrt_test::enumerate() {
+                Ok(()) => 0,
+                Err(e) => {
+                    eprintln!("winrt-enum failed: {e} ({:?})", e.code());
+                    1
+                }
+            }
+        }
         Some("winrt") => {
             unsafe {
                 let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
