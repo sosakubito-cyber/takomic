@@ -18,7 +18,8 @@ STAGE="$OUT/pkgroot"
 
 [[ -d "$OUT/Takomic.app" && -d "$OUT/TakomicAudio.driver" ]] || { echo "build first (mac/build.sh)"; exit 1; }
 if [[ "${UNSIGNED:-0}" != "1" ]]; then
-  codesign -dv "$OUT/Takomic.app" 2>&1 | grep -q "Authority=Developer ID Application" ||
+  sig=$(codesign -dv --verbose=2 "$OUT/Takomic.app" 2>&1)
+  [[ "$sig" == *"Authority=Developer ID Application"* ]] ||
     { echo "build/Takomic.app is not signed with Developer ID (run: remote.sh release)"; exit 1; }
 fi
 
