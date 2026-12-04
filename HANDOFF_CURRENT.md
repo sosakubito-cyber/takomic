@@ -1,6 +1,15 @@
 # HANDOFF（2026-12-04）
 
-## 最新（2026-12-04）：配布を GitHub へ移した（会社サイトと切り離す）
+## 最新（2026-12-04 夜）：iPhone から別の iPhone を招く・複数の PC（Windows 0.2.5 公開、iOS 1.0.4 は未提出）
+- **招待の QR**（ユーザー発案）：登録済みの iPhone の「…」→「別の iPhone を追加（QR を表示）」で、PC が発行した一回きりの `takomic://pair` を iPhone の画面に QR で出す。新しい iPhone は普通に「PC を追加」で読む（古いアプリでも読める）。仕様 `docs/protocol.md` §3.3（`/v1/invite`、hello と同じ認証、5分・1回）。PC は有効な合言葉を最大8個同時に持つ（PC の QR 画面と招待が打ち消し合わない）。0.2.4 以前の PC は 404 → iPhone は「PC の Takomic を新しくして」と出す
+  - 試験：`tests/fake_phone.py invite`（7項目 PASS：未登録は拒否、2台目が組める、同じ招待の2回目は拒否、約5分、後の招待が前を消さない、新しい端末も招待できる）。実機：13 Pro の QR で iPhone 17（App Store の 1.0.2）がつながった（ユーザー確認）
+- **複数の PC**：iPhone が PC を何台でも覚える（`PairingStore` は一覧＋使用中の hostId。秘密は従来どおり hostId ごとにキーチェーン。1.0.3 以前の1台は初回に一覧へ移す）。メイン画面の PC の欄を押すと一覧（切り替え・ゴミ箱で解除・PC を追加）。切り替えてもマイクと「PC の音を聞く」は元の状態を保つ。**2台の PC での実切り替えは未試験**（PC が1台しかない）
+- **メニュー**：システムの Menu は暗い画面で項目が灰色に見えて「押せない」と誤解された。popover はとんがりの付け根が四角く見えた。→ **自前のドロップダウン**（`ContentView.dropdowns`、`MenuAnchorKey` で「…」ボタンと PC の欄の位置を取る。四隅丸・白文字・外を押すと閉じる）。シミュレーターでの確認用に DEBUG 専用の起動引数 `-TakomicOpenMenu` / `-TakomicOpenPCs`（`-TakomicDemoStreaming` と併用。デモでは PC が2台）。ユーザー確認「これでいい」
+- **公開**：main に統合（4a84c69）。**Windows 0.2.5 を GitHub Releases に公開**（タグ v0.2.5＝7afecc1、SHA-256 `0A6A69ED…BED673`、ダウンロードして一致を確認）。この PC も 0.2.5。サポートページ・README に手順を追記（Pages は1回目のデプロイが GitHub 側の一時エラーで失敗、再実行で成功）
+- iOS 1.0.4（MARKETING_VERSION 1.0.4）は TestFlight へアップロード（12/04 夜）。**1.0.3 の審査が通ってから 1.0.4 を提出する**。新機能の文面（日英）は、招待の QR・複数の PC・メニューの見た目
+- 作業用の worktree `~/Projects/iphone-mic-invite`（ブランチ invite-qr、main と同じ）が Windows に残っている。カメラの試作は別ブランチ `camera-spike`（`docs/camera_plan.md`。Windows のカメラアプリにも映った。試作版はこの PC から削除済み）。共有フォルダ `~/Projects/iphone-mic` は camera-spike をチェックアウトしたまま
+
+## 2026-12-04：配布を GitHub へ移した（会社サイトと切り離す）
 - ユーザー指示：「しべはす .com（会社）とは結びつけない方がいい。GitHub から配布して」。決定（ユーザー選択）：リポジトリ名 `takomic`、説明ページは GitHub Pages、旧サイトは「しばらく転送してから消す」
 - **リポジトリ**：`sosakubito-cyber/iphone-mic` → **`sosakubito-cyber/takomic` に改名し、公開（PUBLIC）にした**（ユーザー承認済み）。Windows・Mac の clone の remote も新 URL に変更済み。フォルダ名 `~/Projects/iphone-mic` はそのまま
   - 公開前に全履歴を検査：秘密情報・個人のパス・メール・UDID・Tailscale の機械名なし（作者は noreply）
