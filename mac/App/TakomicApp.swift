@@ -9,12 +9,10 @@ struct TakomicApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = HostModel.shared
 
+    // The menu bar item is an AppKit NSStatusItem (StatusItem.swift) so that its position can be
+    // set; SwiftUI still needs one scene.
     var body: some Scene {
-        MenuBarExtra {
-            MenuContent().environmentObject(model)
-        } label: {
-            Image(nsImage: MenuIcon.image(model.menuState, frame: model.steamFrame))
-        }
+        Settings { EmptyView() }
     }
 }
 
@@ -50,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
+        StatusItemController.shared.install()
         HostModel.shared.start(showWindow: !launchedAtLogin)
     }
 
@@ -191,6 +190,14 @@ final class HostModel: ObservableObject {
         }
     }
 
+    /// The menu bar item turned out hidden (notch or a full menu bar): the window says so once.
+    @Published private(set) var menuBarHidden = false
+    func noteMenuBarHidden() {
+        menuBarHidden = true
+        Log.info("menu bar item hidden: also showing Takomic in the Dock")
+        WindowManager.shared.show(.status)
+    }
+
     func setShowInDock(_ on: Bool) {
         showInDock = on
         UserDefaults.standard.set(on, forKey: "showInDock")
@@ -311,40 +318,6 @@ final class HostModel: ObservableObject {
         guard !UserDefaults.standard.bool(forKey: key), Bundle.main.bundlePath.hasPrefix("/Applications/") else { return }
         UserDefaults.standard.set(true, forKey: key)
         setLaunchAtLogin(true)
-    }
-}
-
-struct MenuContent: View {
-    @EnvironmentObject var model: HostModel
-
-    var body: some View {
-        Text(model.statusText)
-        if model.micUnused {
-            Label(L("使っているアプリがありません", "No app is using Takomic Microphone"),
-                  systemImage: "exclamationmark.triangle")
-        }
-        if model.listening {
-            Text(L("スマホで Mac の音を再生中", "Playing this Mac's sound on the phone"))
-        }
-        Divider()
-        Section(L("マイク", "Microphone")) {
-            Text(L("使うアプリでマイクを「Takomic Microphone」に", "Choose “Takomic Microphone” in your app"))
-            Toggle(L("Mac の入力にする", "Use as This Mac's Input"), isOn: model.macInputBinding)
-                .disabled(!model.driverInstalled)
-        }
-        Divider()
-        Button(L("スマホをつなぐ…", "Connect a Phone…")) { WindowManager.shared.show(.pair) }
-            .disabled(!model.started)
-        Button(L("つないだスマホ…", "Paired Phones…")) { WindowManager.shared.show(.devices) }
-        Divider()
-        Toggle(L("ログイン時に起動", "Open at Login"), isOn: Binding(
-            get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
-        Toggle(L("Dock に表示", "Show in Dock"), isOn: Binding(
-            get: { model.showInDock }, set: { model.setShowInDock($0) }))
-        Button(L("ログを開く", "Open Log")) { NSWorkspace.shared.open(Paths.logFile) }
-        Divider()
-        Button(L("Takomic を終了", "Quit Takomic")) { NSApp.terminate(nil) }
-            .keyboardShortcut("q")
     }
 }
 
@@ -470,8 +443,13 @@ struct StatusView: View {
             } header: {
                 Text(L("メニューバー", "Menu Bar"))
             } footer: {
+                if model.menuBarHidden {
+                    Text(L("メニューバーがいっぱいで、印がカメラの部分（ノッチ）の裏に隠れていたので、Dock にも表示しました。",
+                           "The menu bar is full and the mark was hidden behind the camera notch, so Takomic is also in the Dock now."))
+                } else {
                 Text(L("見つからないときは、メニューバーがいっぱいで、印がカメラの部分（ノッチ）の裏に隠れています。システム設定の「メニューバー」でほかのアイコンを減らすか、Dock に表示してください。",
                        "Can't see it? The menu bar is full and macOS hides icons behind the camera notch. Turn off some icons in System Settings → Menu Bar, or show Takomic in the Dock."))
+                }
             }
             Section {
                 Toggle(L("ログイン時に起動", "Open at Login"), isOn: Binding(
