@@ -49,7 +49,7 @@ Many desktop PCs have no microphone. Takomic lets the iPhone in your pocket fill
 2. **On iPhone (iOS 17+):** install [Takomic from the App Store](https://apps.apple.com/app/id6837982623), tap **Add a PC**, and scan the QR code.
 3. **Talk.** Press and hold the takoyaki to start. If a Windows app does not pick it up, choose **CABLE Output** as its microphone.
 
-**Another iPhone later** (a new phone, or a second one): right-click the takoyaki icon in the Windows notification area → **Connect a phone (show QR code)**, then scan it from Takomic on the new iPhone. Each QR code works once, for 5 minutes. Remove old phones from **Paired phones…** in the same menu.
+**Another iPhone later** (a new phone, or a second one): on an iPhone you already use, tap **…** → **Add another iPhone (show QR code)** and scan that screen from Takomic on the new iPhone (iPhone 1.0.4 and Windows 0.2.5 or later). Or right-click the takoyaki icon in the Windows notification area → **Connect a phone (show QR code)**, then scan it from Takomic on the new iPhone. Each QR code works once, for 5 minutes. Remove old phones from **Paired phones…** in the same menu.
 
 Uninstall from **Settings → Apps** on Windows, or from Takomic's tray menu. All Windows versions are on the [Releases](https://github.com/sosakubito-cyber/takomic/releases) page.
 

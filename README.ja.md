@@ -49,7 +49,7 @@
 2. **iPhone（iOS 17 以上）で：** [App Store の Takomic](https://apps.apple.com/jp/app/id6837982623) を入れ、「PC を追加」を押して QR コードを読みます
 3. **話す。** たこ焼きを長押しすると始まります。Windows のアプリがマイクを拾わないときは、入力機器に「CABLE Output」を選びます
 
-**あとから別の iPhone をつなぐとき**（機種変更や2台目）：Windows のタスクトレイにあるたこ焼きのアイコンを右クリック →「スマホをつなぐ（QR コードを表示）」を選び、新しい iPhone の Takomic で読み取ります。QR コードは 5 分間・1 回だけ使えます。使わなくなった iPhone は、同じメニューの「つないだスマホ…」から登録を解除できます。
+**あとから別の iPhone をつなぐとき**（機種変更や2台目）：すでに使っている iPhone の Takomic で、右上の「…」→「別の iPhone を追加（QR を表示）」を押し、その画面を新しい iPhone の Takomic で読み取ります（iPhone 版 1.0.4・Windows 版 0.2.5 以降）。PC からなら、Windows のタスクトレイにあるたこ焼きのアイコンを右クリック →「スマホをつなぐ（QR コードを表示）」を選び、新しい iPhone の Takomic で読み取ります。QR コードは 5 分間・1 回だけ使えます。使わなくなった iPhone は、同じメニューの「つないだスマホ…」から登録を解除できます。
 
 Windows からは「設定 → アプリ」、または Takomic のトレイメニューから削除できます。Windows 版の過去の版は [Releases](https://github.com/sosakubito-cyber/takomic/releases) にあります。
 
