@@ -23,6 +23,7 @@
 | 8 | 「PC の音を聞く」 | 合格（PC 側が「聞いている」と記録、画面は「再生中」） |
 | 9 | 日本語・英語の画面 | 合格（崩れ 3 か所を直した。下記） |
 | R | 署名済み Release（R8 で縮小）でも組めて送れる。たこ焼きの長押しでオン／オフ | 合格 |
+| 26 | Android 8.0（API 26）で、Conscrypt による TLS 1.3 で組めて送れる | 合格 |
 
 ## 1. リンクで組む
 
@@ -133,7 +134,10 @@ dumpsys: isForeground=true types=0x00000080（マイクはオンのまま）
 1. 画面上端の時計・電池などのアイコンが、明るいテーマの端末で暗い色になり、藍の背景で読めなかった → 常に明るいアイコンにした
 2. 英語で、PC の欄の "Encrypted, direct connection" が "PC buffer" と重なっていた → 長いときは「…」で切り、間を空けた
 3. 設定の最後の行（Debug の試験音）が画面の下で切れていた → 題名を 1 行にし、文言を短くした
+4. 画面の低い機種（Android 8 のエミュレーター、1080×1920、ナビゲーションボタンあり）で、つないだ後の画面の設定欄の最後の行（「PC の音を聞く」）が潰れていた → たこ焼きの大きさを固定の比率でなく「余った高さ」で決めるようにした（[paired-en-api26.png](images/android/paired-en-api26.png)）
 （あわせて、日本語の手順 3 で「など」の「ど」だけが次の行に落ちていたのを直した）
+
+上の「つないだ後」の 2 枚は、直し終えた最終ビルドで撮り直したもの。
 
 ## R. 署名済み Release ビルド
 
@@ -149,6 +153,27 @@ host.log (android-c): paired / streaming from / audio from ... arriving
 ```
 
 たこ焼きの長押し（`input swipe 540 650 540 650 1000`）で `service destroyed`（PC 側 `stream ended`）、もう一度で `ready`（PC 側 `streaming from`）。
+
+## 26. Android 8.0（API 26）で TLS 1.3
+
+Android 8／9 は TLS 1.3 を持っていないため、アプリは Conscrypt を同梱して使う（`TakomicApp`）。PC 側は TLS 1.3 しか受け付けないので、つながれば TLS 1.3 で話せている。
+AVD `takomic-api26`（Android 8.0、Google APIs、x86_64、1080×1920）に署名済み Release を入れ、新しい PC 側（android-d）と組んだ。
+
+```
+logcat:
+02:04:36.064 pairing with MY-PC (2 address(es), port 58726)
+02:04:36.939 paired with MY-PC via <PC-LAN-IP>
+02:04:36.960 foreground service type=microphone
+02:04:36.972 mic start: source=7 effects=[]
+02:04:44.007 ready: the PC accepted the stream
+host.log (android-d):
+02:04:43 INFO paired: Android SDK built for x86_64 (::ffff:<PC-LAN-IP>)
+02:04:44 INFO streaming from Android SDK built for x86_64 (::ffff:<PC-LAN-IP>)
+02:04:46 INFO audio from Android SDK built for x86_64 arriving
+dumpsys: isForeground=true（Android 8 にはサービスの種類の表示が無い）
+```
+
+「Conscrypt unavailable」の警告は出ていない。往復 2〜52 ms、PC 側の待ち 30 ms（[paired-en-api26.png](images/android/paired-en-api26.png)）。この画面の低い機種で設定欄が潰れる崩れを見つけ、直した（上の 9 の 4）。直した後のビルドでも、起動してすぐ `ready` になった。
 
 ## 試験の道具について
 

@@ -90,7 +90,7 @@ fun MainScreen(
             val h = maxHeight
             val host = s.pairedHost
             if (host != null) {
-                Paired(s, host, h, onToggleMic, onScan, onInvite,
+                Paired(s, host, onToggleMic, onScan, onInvite,
                     onUnpair = { confirmUnpair = true }, onForget = { forgetting = it })
             } else {
                 Welcome(s, h, onScan)
@@ -124,15 +124,18 @@ private fun ConfirmDialog(title: String, onConfirm: () -> Unit, onDismiss: () ->
 
 @Composable
 private fun Paired(
-    s: UiState, host: PairedHost, height: androidx.compose.ui.unit.Dp,
+    s: UiState, host: PairedHost,
     onToggleMic: () -> Unit, onScan: () -> Unit, onInvite: () -> Unit,
     onUnpair: () -> Unit, onForget: (PairedHost) -> Unit,
 ) {
-    val orb = minOf(300.dp, maxOf(170.dp, height * 0.36f))
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopBar(onInvite, onScan, onUnpair)
-        Spacer(Modifier.weight(1f))
-        TakoyakiToy(s.isOn, s.level, onToggleMic, Modifier.size(orb))
+        // The takoyaki gets the height that is left over, so the PC card and the settings always
+        // fit, also on short screens (e.g. 16:9 phones with a navigation bar).
+        BoxWithConstraints(Modifier.weight(6f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            val orb = minOf(300.dp, maxHeight, maxWidth * 0.8f)
+            TakoyakiToy(s.isOn, s.level, onToggleMic, Modifier.size(orb))
+        }
         StatusChip(s)
         Text(
             stringResource(if (!s.isOn) R.string.headline_off else if (s.linkReady) R.string.headline_on else R.string.headline_connecting),

@@ -36,12 +36,12 @@ cd /d C:\Users\thebi\Projects\takomic-android\android
 gradlew.bat assembleDebug
 ```
 
-（`env.ps1` / `env.cmd` は `JAVA_HOME`、`ANDROID_HOME`、`ANDROID_AVD_HOME`、`GRADLE_USER_HOME`、`TEMP` などを F: に向ける。別の場所に置くときは `TAKOMIC_ANDROID_ROOT` で変えられる。）
+（`env.ps1` / `env.cmd` / `env.sh` は `JAVA_HOME`、`ANDROID_HOME`、`ANDROID_AVD_HOME`、`GRADLE_USER_HOME`、`TEMP` などを F: に向ける。ビルドの成果物も `TAKOMIC_BUILD_DIR`（= `F:\AndroidDev\build`）に出るので、リポジトリのある C: は使わない。別の場所に置くときは `TAKOMIC_ANDROID_ROOT` で変えられる。env を読み込まずにビルドすると、成果物は従来どおり `android\app\build` に出る。）
 
 できあがるファイル：
 
-- Debug：`android\app\build\outputs\apk\debug\app-debug.apk`（約 35 MB。縮小なし）
-- Release：`android\app\build\outputs\apk\release\app-release.apk`（約 11 MB。R8 で縮小）
+- Debug：`F:\AndroidDev\build\app\outputs\apk\debug\app-debug.apk`（約 35 MB。縮小なし）
+- Release：`F:\AndroidDev\build\app\outputs\apk\release\app-release.apk`（約 11 MB。R8 で縮小）
 
 主な版：AGP 9.5.3（Kotlin は AGP に内蔵）、Kotlin Compose コンパイラ 2.5.0、Gradle 9.9.3、Compose BOM 2026.12.00、OkHttp 5.5.1、Conscrypt 2.5.3、CameraX 1.7.0、ZXing 3.5.4。
 
@@ -51,7 +51,7 @@ gradlew.bat assembleDebug
 
 ### SDK の部品について（この PC で起きたこと）
 
-新しい `sdkmanager`（中身は `android` CLI に置き換わった）で入れようとしたところ、外付けの F: ドライブ上での展開が非常に遅く（毎秒 0.3 MB ほど）、入れ直した Android 17 のプラットフォームは `android.jar` が消えた状態になった。そこで、システムイメージとプラットフォーム 37.0／37.2 は Google の公式サーバーから `curl` で取り、公式の一覧（repository XML）の SHA-1 と照らし合わせてから `tar` で展開し、SDK が部品を認識するための `package.xml` を書いた。build-tools 36.0.0 と platforms 36 は `sdkmanager` で入ったもの。
+新しい `sdkmanager`（中身は `android` CLI に置き換わった）で入れようとしたところ、外付けの F: ドライブ上での展開が非常に遅く（毎秒 0.3 MB ほど）、入れ直した Android 17 のプラットフォームは `android.jar` が消えた状態になった。そこで、システムイメージ（API 36 と API 26 の x86_64 Google APIs）とプラットフォーム 37.0／37.2 は Google の公式サーバーから `curl` で取り、公式の一覧（repository XML）の SHA-1 と照らし合わせてから `tar` で展開し、SDK が部品を認識するための `package.xml` を書いた。build-tools 36.0.0 と platforms 36 は `sdkmanager` で入ったもの。
 
 ## エミュレーターで動かす
 
@@ -59,7 +59,7 @@ gradlew.bat assembleDebug
 . C:\Users\thebi\Projects\takomic-android\android\env.ps1
 $env:ANDROID_ADB_SERVER_PORT = '5039'   # 別の作業の adb（5037）と混ざらないように
 Start-Process emulator -ArgumentList '-avd','takomic-api36','-no-window','-no-audio','-no-boot-anim','-gpu','swiftshader_indirect' -WindowStyle Hidden
-adb install -r android\app\build\outputs\apk\debug\app-debug.apk
+adb install -r F:\AndroidDev\build\app\outputs\apk\debug\app-debug.apk
 adb shell pm grant io.github.sosakubito_cyber.takomic.debug android.permission.RECORD_AUDIO
 ```
 
@@ -79,7 +79,8 @@ Debug ビルドだけの操作（画面を触らずに試すため）：
 - 画面オフ＋Doze 強制で 2 分 40 秒以上、毎秒約 103 KB の送信が続いた。常駐サービスの種類は microphone
 - PC 側の再起動から約 1 秒でつながり直した。指紋を 1 文字変えた QR は拒否した
 - Release（R8 で縮小）でも組めて送れた
-- Android 8.0（API 26）での TLS 1.3：下の「確かめていないこと」を参照
+- Android 8.0（API 26）のエミュレーターでも、同梱の Conscrypt で TLS 1.3 を話して組めて送れた（末尾の追記）
+- 画面の崩れを 4 か所見つけて直した（暗い背景で読めない上端のアイコン、英語での文字の重なり、下で切れる行、画面の低い機種で潰れる設定欄）
 
 ## 確かめていないこと（理由）
 
@@ -89,7 +90,8 @@ Debug ビルドだけの操作（画面を触らずに試すため）：
 - **Bluetooth のヘッドセット・イヤホン**：エミュレーターでは試せない
 - **NSD／mDNS で PC を探し直す動き**：エミュレーターの NAT はマルチキャストを通さず、試験用の PC 側も mDNS を出さないため。今回はアドレスが変わらないので不要だった
 - **アプリ内のカメラでの QR 読み取り**：エミュレーターの仮想カメラでは試していない。今回はリンクで組んだ
-- **Android 8／9 での TLS 1.3（Conscrypt）**：API 26 のエミュレーターで試せたかは REPORT とこの文書の末尾の追記を参照
+- **Android 9（API 28）と、Android 8 の実機**：TLS 1.3 は Android 8.0（API 26）のエミュレーターで確かめた（末尾の追記）。API 28 と実機では試していない
+- **Android 17（API 37）の端末**：エミュレーターは Android 16 と 8 だけで試した。targetSdk 36 のアプリは Android 17 でもローカルネットワークの許可なしで動く想定（Google の説明による）だが、未確認
 - **PC 側の待ちが増えたまま戻らない件**：「PC の音を聞く」を切り替えると、PC 側の待ちが 10〜30 ms から約 200 ms に増えたまま戻らなかった（エミュレーターで観察）。PC 側は 250 ms を超えたときしか詰めないため。実機で起きるか、PC 側で詰める改善が要るかは未確認
 - **組むのに失敗したときマイクがオフのまま**：今つないでいる PC への送信もいったん止まる。設計どおり（iPhone 版と同じ考え方）なので変えていない
 
@@ -127,4 +129,5 @@ Google の Play Console ヘルプで 2026-12-05 に確認した内容：
 
 ## 追記：Android 8.0（API 26）での TLS 1.3
 
-（この節は試験の結果に合わせて書く）
+Android 8 と 9 は TLS 1.3 を内蔵していないので、アプリは起動時に同梱の Conscrypt を一番目の暗号の提供元にする。PC 側は TLS 1.3 しか受け付けない。
+Android 8.0（API 26）のエミュレーターに署名済み Release を入れて試した結果、組む・送る（`ready`、PC 側 `streaming from` と `audio from ... arriving`）までできた。つまり Conscrypt の TLS 1.3 と、証明書の指紋の照合が Android 8 でも働いている。詳しくは [android_test_log.md](android_test_log.md) の「26」。
