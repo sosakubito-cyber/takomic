@@ -70,6 +70,11 @@ lipo -create "$OUT/Takomic-arm64" "$OUT/Takomic-x86_64" -output "$APP/Contents/M
 rm -f "$OUT/Takomic-arm64" "$OUT/Takomic-x86_64"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" App/Info.plist > "$APP/Contents/Info.plist"
 [[ -f Resources/AppIcon.icns ]] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
+for lang in en ja; do # lets macOS offer a per-app language (the strings themselves are in the code)
+  mkdir -p "$APP/Contents/Resources/$lang.lproj"
+  printf '/* Takomic */
+' > "$APP/Contents/Resources/$lang.lproj/InfoPlist.strings"
+done
 [[ -f Resources/MenuIcon.png ]] && cp Resources/MenuIcon*.png "$APP/Contents/Resources/"
 sign "$APP" App/Takomic.entitlements
 echo "built $APP ($MODE, $VERSION build $BUILD, signed with: $SIGN)"

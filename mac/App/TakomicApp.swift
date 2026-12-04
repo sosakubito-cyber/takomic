@@ -1,4 +1,6 @@
 import AppKit
+import Combine
+import CoreAudio
 import ServiceManagement
 import SwiftUI
 
@@ -20,6 +22,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var launchedAtLogin = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        // Development only: `Takomic --render-previews <folder>` draws the windows to PNG files and quits.
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--render-previews"), i + 1 < args.count {
+            Previews.render(to: URL(fileURLWithPath: args[i + 1]))
+            exit(0)
+        }
         // Started by the system at login (no window then), or by the person (show one).
         let event = NSAppleEventManager.shared().currentAppleEvent
         launchedAtLogin = event?.eventID == AEEventID(kAEOpenApplication) &&
@@ -66,6 +74,14 @@ final class HostModel: ObservableObject {
     /// Frame of the steam loop in the menu bar mark (advances only while receiving).
     @Published private(set) var steamFrame = 0
     private var steamTimer: Timer?
+    /// Voice arrives but no app has recorded from Takomic Microphone for 10 s.
+    @Published private(set) var micUnused = false
+    /// The Mac's default input is Takomic Microphone.
+    @Published private(set) var defaultIsTakomic = false
+    /// What the default input was before "use Takomic for this Mac" (to switch back).
+    @Published private(set) var previousInputName: String?
+    private var previousInputUID: String?
+    private var unusedSince: Date?
 
     private(set) var server: StreamServer?
     let store = PairingStore()
@@ -146,11 +162,55 @@ final class HostModel: ObservableObject {
             let installed = self.feed.isInstalled
             if installed != self.driverInstalled { self.driverInstalled = installed }
         }
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.checkMicUse() }
+        checkMicUse()
     }
 
     func shutdown() {
         server?.stop()
         feed.stop()
+    }
+
+    /// Every 2 s: is any app recording from Takomic Microphone while the phone sends its voice?
+    private func checkMicUse() {
+        let isDefault = InputDevice.defaultIsTakomic
+        if isDefault != defaultIsTakomic { defaultIsTakomic = isDefault }
+        let receiving = menuState == .receiving
+        if receiving && !InputDevice.micInUse {
+            if unusedSince == nil { unusedSince = Date() }
+        } else {
+            unusedSince = nil
+        }
+        let unused = unusedSince.map { Date().timeIntervalSince($0) >= 10 } ?? false
+        if unused != micUnused {
+            micUnused = unused
+            if unused { Log.info("voice arrives but no app records from Takomic Microphone") }
+        }
+    }
+
+    /// Makes Takomic Microphone the Mac's input for apps that follow the system setting.
+    func useTakomicAsInput() {
+        let mic = InputDevice.micID
+        guard mic != kAudioObjectUnknown else { return }
+        let current = InputDevice.defaultInput
+        if current != mic {
+            previousInputUID = InputDevice.uid(current)
+            previousInputName = InputDevice.name(current)
+        }
+        if InputDevice.setDefaultInput(mic) { Log.info("default input set to Takomic Microphone") }
+        checkMicUse()
+    }
+
+    /// Back to the input that was chosen before.
+    func restorePreviousInput() {
+        guard let uid = previousInputUID else { return }
+        let id = AudioFeed.deviceID(uid: uid)
+        if id != kAudioObjectUnknown, InputDevice.setDefaultInput(id) {
+            Log.info("default input set back to \(previousInputName ?? uid)")
+            previousInputUID = nil
+            previousInputName = nil
+        }
+        checkMicUse()
     }
 
     private func apply(_ s: StreamServer.Snapshot) {
@@ -171,6 +231,19 @@ final class HostModel: ObservableObject {
             steamTimer?.invalidate()
             steamTimer = nil
         }
+    }
+
+    /// Sample states for `--render-previews` (development only).
+    func setPreview(device: String?, micUnused: Bool, defaultIsTakomic: Bool, previous: String?, paired: String?) {
+        started = true
+        driverInstalled = true
+        activeDevice = device
+        flow = device == nil ? .none : .audio
+        self.micUnused = micUnused
+        self.defaultIsTakomic = defaultIsTakomic
+        previousInputName = previous
+        lastPaired = paired
+        devices = [PairedDevice(deviceId: "x", name: "iPhone", secretSha256: "", pairedAt: Date())]
     }
 
     // MARK: Pairing
@@ -222,6 +295,9 @@ struct MenuContent: View {
 
     var body: some View {
         Text(model.statusText)
+        if model.micUnused {
+            Text(L("⚠️ 声は届いていますが、使っているアプリがありません", "⚠️ Your voice arrives, but no app is using it"))
+        }
         if model.listening {
             Text(L("スマホで Mac の音を再生中", "Playing this Mac's sound on the phone"))
         }
@@ -246,6 +322,31 @@ final class WindowManager: NSObject, NSWindowDelegate {
     enum Kind: String { case status, pair, devices }
     static let shared = WindowManager()
     private var windows: [Kind: NSWindow] = [:]
+    private var hosts: [Kind: NSView] = [:]
+    private var watch: AnyCancellable?
+
+    override init() {
+        super.init()
+        // Fit open windows to their content after it changes (sized by hand: see show()).
+        watch = HostModel.shared.objectWillChange.sink { [weak self] _ in
+            DispatchQueue.main.async { self?.fitWindows() }
+        }
+    }
+
+    private func fitWindows() {
+        for (kind, w) in windows {
+            guard let host = hosts[kind] else { continue }
+            let want = host.fittingSize
+            let have = w.contentRect(forFrameRect: w.frame).size
+            if abs(want.height - have.height) > 1 || abs(want.width - have.width) > 1 {
+                var frame = w.frame
+                let newFrame = w.frameRect(forContentRect: NSRect(origin: .zero, size: want))
+                frame.origin.y += frame.height - newFrame.height // keep the top edge in place
+                frame.size = newFrame.size
+                w.setFrame(frame, display: true, animate: false)
+            }
+        }
+    }
 
     /// The pairing QR code until a phone is paired, then the status window.
     func showHome() {
@@ -275,12 +376,13 @@ final class WindowManager: NSObject, NSWindowDelegate {
         // A plain hosting view sized once: a hosting controller that keeps adjusting the window's
         // constraints crashed AppKit ("more Update Constraints in Window passes than views").
         let host = NSHostingView(rootView: view)
-        if #available(macOS 13.0, *) { host.sizingOptions = [] }
+        if #available(macOS 13.0, *) { host.sizingOptions = [.intrinsicContentSize] }
         let size = host.fittingSize
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: max(size.width, 360), height: max(size.height, 200)),
                          styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         host.autoresizingMask = [.width, .height]
         w.contentView = host
+        hosts[kind] = host
         w.title = title
         w.isReleasedWhenClosed = false
         w.delegate = self
@@ -293,9 +395,49 @@ final class WindowManager: NSObject, NSWindowDelegate {
         guard let w = notification.object as? NSWindow else { return }
         for (k, v) in windows where v === w {
             windows.removeValue(forKey: k)
+            hosts.removeValue(forKey: k)
             // Dropping the hosting view ends the views, so the QR code's token is cancelled.
             DispatchQueue.main.async { w.contentView = nil }
         }
+    }
+}
+
+/// How to get the phone's voice into an app on the Mac, and that "Hear the PC" needs nothing.
+struct MicGuide: View {
+    @EnvironmentObject var model: HostModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if model.micUnused {
+                Label(L("声は届いていますが、使っているアプリがありません。", "Your voice arrives, but no app is using it."),
+                      systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange).font(.callout.bold())
+            }
+            Text(L("使うアプリ（Zoom・Claude・QuickTime など）の設定で、マイクを「Takomic Microphone」にしてください。",
+                   "In the app you use (Zoom, Claude, QuickTime…), set the microphone to “Takomic Microphone”."))
+                .font(.callout).fixedSize(horizontal: false, vertical: true)
+            if model.defaultIsTakomic {
+                Label(L("この Mac の入力も Takomic Microphone です", "This Mac's input is Takomic Microphone"),
+                      systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.footnote)
+                if let prev = model.previousInputName {
+                    Button(L("Mac の入力を「\(prev)」に戻す", "Set the Mac's input back to “\(prev)”")) {
+                        model.restorePreviousInput()
+                    }
+                }
+            } else {
+                Button(L("この Mac の入力を Takomic Microphone にする", "Make Takomic Microphone this Mac's input")) {
+                    model.useTakomicAsInput()
+                }
+                Text(L("マイクを選べないアプリは、Mac の入力（システム設定 → サウンド → 入力）を使います。このボタンはそれを切り替えます。",
+                       "Apps without a microphone choice use the Mac's input (System Settings → Sound → Input). This button switches it."))
+                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Text(L("「PC の音を聞く」は、Mac の出力（スピーカー）をそのままにしてください。Mac で鳴っている音を Takomic がそのまま iPhone に送ります。",
+                   "For “Hear the PC”, leave the Mac's output (speakers) as it is. Takomic sends what the Mac plays to your phone."))
+                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -311,11 +453,7 @@ struct StatusView: View {
             if model.listening {
                 Text(L("スマホで Mac の音を再生中", "Playing this Mac's sound on the phone")).foregroundStyle(.secondary)
             }
-            if model.driverInstalled {
-                Text(L("録音するアプリでは、入力に「Takomic Microphone」を選んでください。",
-                       "In the app you record with, choose “Takomic Microphone” as the input."))
-                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            }
+            if model.driverInstalled { MicGuide() }
             HStack {
                 Button(L("スマホをつなぐ…", "Connect a phone…")) { WindowManager.shared.show(.pair) }
                     .disabled(!model.started)
@@ -323,8 +461,8 @@ struct StatusView: View {
             }
             Toggle(L("ログイン時に起動", "Open at login"), isOn: Binding(
                 get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
-            Text(L("この窓を閉じても Takomic は動き続けます。画面上部のメニューバーにあるマイクの印からも操作できます。",
-                   "Takomic keeps running when you close this window. You can also use the mic icon in the menu bar."))
+            Text(L("この窓を閉じても Takomic は動き続けます。画面上部のメニューバーにあるたこ焼きの印からも操作できます。",
+                   "Takomic keeps running when you close this window. You can also use the takoyaki mark in the menu bar."))
                 .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .padding(24)

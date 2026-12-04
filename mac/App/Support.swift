@@ -6,7 +6,9 @@ import SystemConfiguration
 /// TAKOMIC_LANG=en|ja overrides it (for testing).
 let isJapanese: Bool = {
     if let forced = ProcessInfo.processInfo.environment["TAKOMIC_LANG"] { return forced.hasPrefix("ja") }
-    return Locale.preferredLanguages.first?.hasPrefix("ja") ?? false
+    // The language macOS picked for this app (System Settings > General > Language & Region >
+    // Applications can set Japanese for Takomic alone); needs the en/ja .lproj folders in the bundle.
+    return (Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "").hasPrefix("ja")
 }()
 
 func L(_ ja: String, _ en: String) -> String { isJapanese ? ja : en }
