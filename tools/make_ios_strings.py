@@ -19,6 +19,7 @@ EN = {
     "別の PC につなぐ": "Connect to another PC",
     "この PC との登録を解除": "Unpair this PC",
     "その他の操作": "More actions",
+    "「%@」とつながっています": "Paired with “%@”",
     "マイクを停止": "Stop the microphone",
     "マイクを開始": "Start the microphone",
     "マイク オフ": "Mic off",

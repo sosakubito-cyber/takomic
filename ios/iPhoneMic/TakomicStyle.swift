@@ -100,6 +100,22 @@ struct TakomicPrimaryButtonStyle: ButtonStyle {
     }
 }
 
+/// Second-rank action: a lacquer capsule with white text (the same shape as the primary button).
+struct TakomicSecondaryButtonStyle: ButtonStyle {
+    var destructive = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(destructive ? Color(red: 1, green: 0.62, blue: 0.6) : TakomicColor.kinari)
+            .frame(maxWidth: .infinity).frame(minHeight: 52)
+            .padding(.horizontal, 18)
+            .background(TakomicColor.aiDeep.opacity(0.85), in: Capsule())
+            .overlay(Capsule().stroke(TakomicColor.kin.opacity(0.35), lineWidth: 1))
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
 // MARK: - The takoyaki switch
 
 /// The takoyaki, drawn live in 3D (TakoyakiScene): sauce, mayonnaise, aonori and dancing

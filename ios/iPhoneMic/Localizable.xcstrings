@@ -301,6 +301,16 @@
         }
       }
     },
+    "「%@」とつながっています": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paired with “%@”"
+          }
+        }
+      }
+    },
     "「%@」とつながりました": {
       "localizations": {
         "en": {

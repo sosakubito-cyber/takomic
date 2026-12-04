@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var scanning = false
     @State private var confirmUnpair = false
     @State private var inviting = false
+    @State private var showingMore = false
 
     var body: some View {
         GeometryReader { geo in
@@ -29,6 +30,13 @@ struct ContentView: View {
                 mic.pair(with: url)
             }
         }
+        .sheet(isPresented: $showingMore) {
+            MoreActionsSheet(
+                hostName: mic.pairedHost?.hostName ?? "PC",
+                invite: { showingMore = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { inviting = true } },
+                otherPC: { showingMore = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { scanning = true } },
+                unpair: { showingMore = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { confirmUnpair = true } })
+        }
         .sheet(isPresented: $inviting) {
             InviteSheet().environmentObject(mic)
         }
@@ -47,13 +55,9 @@ struct ContentView: View {
             Text(verbatim: "Takomic").font(TakomicFont.mincho(22)).foregroundStyle(TakomicColor.kinari)
             Spacer()
             if mic.pairedHost != nil {
-                Menu {
-                    Button { inviting = true } label: { Label("別の iPhone を追加（QR を表示）", systemImage: "qrcode") }
-                    Button { scanning = true } label: { Label("別の PC につなぐ", systemImage: "qrcode.viewfinder") }
-                    Button(role: .destructive) { confirmUnpair = true } label: {
-                        Label("この PC との登録を解除", systemImage: "xmark.circle")
-                    }
-                } label: {
+                // The app's own sheet, not a system Menu: the system draws menu items in a dim
+                // style on this dark screen, which read as disabled (user feedback 2026-12-04).
+                Button { showingMore = true } label: {
                     Image(systemName: "ellipsis")
                         .font(.body.weight(.semibold)).foregroundStyle(TakomicColor.kinari)
                         .frame(width: 38, height: 38)
@@ -265,6 +269,34 @@ struct ContentView: View {
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
         }
+    }
+}
+
+/// The rarely used actions, as full-strength buttons in the app's own style.
+private struct MoreActionsSheet: View {
+    var hostName: String
+    var invite: () -> Void
+    var otherPC: () -> Void
+    var unpair: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("「\(hostName)」とつながっています")
+                .font(.footnote).foregroundStyle(TakomicColor.kinari.opacity(0.7))
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .padding(.bottom, 4)
+            Button(action: invite) { Label("別の iPhone を追加（QR を表示）", systemImage: "qrcode") }
+                .buttonStyle(TakomicPrimaryButtonStyle())
+            Button(action: otherPC) { Label("別の PC につなぐ", systemImage: "qrcode.viewfinder") }
+                .buttonStyle(TakomicSecondaryButtonStyle())
+            Button(action: unpair) { Label("この PC との登録を解除", systemImage: "xmark.circle") }
+                .buttonStyle(TakomicSecondaryButtonStyle(destructive: true))
+        }
+        .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 12)
+        .presentationDetents([.height(310)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(TakomicColor.ink)
+        .preferredColorScheme(.dark)
     }
 }
 
