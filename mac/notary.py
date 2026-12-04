@@ -3,6 +3,7 @@
 Run through the build agent (the login keychain is only unlocked in the GUI session):
     secrets-run takomic -- python3 mac/notary.py shape          # field names and lengths only
     secrets-run takomic -- python3 mac/notary.py check          # notarytool history (credentials work?)
+    secrets-run takomic -- python3 mac/notary.py store          # save as keychain profile takomic-notary
     secrets-run takomic -- python3 mac/notary.py submit <pkg>   # submit and wait
 
 The profile `takomic` (~/.config/secrets/takomic.map, outside git) maps TK_ASC_SA and
@@ -17,7 +18,7 @@ import subprocess
 import sys
 import tempfile
 
-NAMES = ("TK_ASC_SA", "TK_ASC_BUNDLE")
+NAMES = ("TK_ASC_SA", "TK_ASC_BUNDLE", "TK_ASC_NOTES")
 
 
 def values() -> dict:
@@ -47,7 +48,7 @@ def shape() -> None:
             print(n, "missing")
 
 
-def credentials() -> tuple[str, str, str]:
+def credentials() -> tuple[str, str, str | None]:
     """(p8 text, key id, issuer id) found in the injected values."""
     p8 = key_id = issuer = None
     for v in values().values():
@@ -63,9 +64,19 @@ def credentials() -> tuple[str, str, str]:
                 issuer = x.strip().strip('"')
             elif kl in ("privatekey", "key", "p8", "apikey", "ascapikey") and "BEGIN PRIVATE KEY" in x and not p8:
                 p8 = x.replace("\\n", "\n").strip().strip('"') + "\n"
-    if not (p8 and key_id and issuer):
-        sys.exit(f"could not find the key parts (p8={bool(p8)}, key id={bool(key_id)}, issuer={bool(issuer)})")
-    return p8, key_id, issuer
+    if not key_id:
+        # A bare 10-character value is the key id (the item's password field).
+        for v in values().values():
+            if re.fullmatch(r"[A-Z0-9]{10}", v.strip()):
+                key_id = v.strip()
+    if not issuer:
+        for v in values().values():
+            m = re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", v)
+            if m:
+                issuer = m.group(0)
+    if not (p8 and key_id):
+        sys.exit(f"could not find the key parts (p8={bool(p8)}, key id={bool(key_id)})")
+    return p8, key_id, issuer  # issuer is None for an individual key
 
 
 def notarytool(args: list[str]) -> int:
@@ -75,8 +86,11 @@ def notarytool(args: list[str]) -> int:
         with os.fdopen(fd, "w") as f:
             f.write(p8)
         os.chmod(path, 0o600)
-        return subprocess.call(["xcrun", "notarytool", *args, "--key", path, "--key-id", key_id,
-                                "--issuer", issuer])
+        extra = ["--issuer", issuer] if issuer else []
+        if args[0] == "store-credentials":
+            extra.append("--validate")
+        print(f"notarytool {args[0]} with {'a team' if issuer else 'an individual'} key", flush=True)
+        return subprocess.call(["xcrun", "notarytool", *args, "--key", path, "--key-id", key_id, *extra])
     finally:
         os.remove(path)
 
@@ -85,6 +99,9 @@ def main() -> None:
     cmd = sys.argv[1] if len(sys.argv) > 1 else "shape"
     if cmd == "shape":
         shape()
+    elif cmd == "store":
+        # Keeps the key in the login keychain as the notarytool profile "takomic-notary".
+        sys.exit(notarytool(["store-credentials", "takomic-notary"]))
     elif cmd == "check":
         sys.exit(notarytool(["history"]))
     elif cmd == "submit":
