@@ -114,7 +114,13 @@ UNSIGNED=1 mac/package.sh          # 署名なしの試験用 .pkg（この Mac 
 - 開発版も Apple Development で署名する。アドホック署名だと、ビルドのたびに署名が変わり、
   キーチェーンの鍵を使うたびに macOS が許可を求めるため
 - アイコンは iOS のアイコンから `mac/make_icon.sh` で作る（`mac/Resources/AppIcon.icns`）
-- 公証には notarytool のキーチェーン・プロファイル `takomic-notary` を使う（`NOTARY_PROFILE` で変えられる）
+- 公証には notarytool のキーチェーン・プロファイル `takomic-notary` を使う（`NOTARY_PROFILE` で変えられる）。
+  このプロファイルは、チームの App Store Connect API キー（Bitwarden の `bundle/app-store-connect/fushigi-touch-ci`。
+  2026-12-05 にユーザーが流用を承認）から `remote.sh notary-store` で作った。キーは secrets-toolkit の
+  プロファイル `takomic`（`~/.config/secrets/takomic.map`、git 管理外）経由でだけ読み、値は表示しない
+- Developer ID の証明書は API では作れない（Developer ID Application は「アカウント所有者のみ」で 403、
+  Developer ID Installer は API の種類にない。2026-12-05 に `mac/devid_certs.py` で確認）。
+  アカウント所有者が Xcode の「Settings → Accounts → Manage Certificates → ＋」で作る
 - `.pkg` は、アプリを必ず `/Applications` に入れるように「再配置しない」設定にしてある
   （しないと、同じ Bundle ID のビルド用フォルダに上書きされることがある）
 - デバッグ版だけ、試験用にペアリングの URL を `~/Library/Logs/Takomic/pair-uri.debug.txt` に書く
@@ -149,6 +155,6 @@ python tests/fake_phone.py stream | badfp | badsecret | invite | takeover | idle
 - その状態で、iPhone の声が QuickTime などの録音に入ること
 - 実機の iPhone で Mac の QR コードを読み取ってつなぐこと
 - 実機の iPhone で Mac の音が聞こえること
-- Developer ID の署名と公証（Developer ID の証明書と notarytool のプロファイルがまだ Mac にない）
+- Developer ID の署名と公証（公証の資格情報は確認済み。Developer ID の証明書がまだ Mac にない）
 - macOS 13 と 14.0〜14.1 での動作（「PC の音を聞く」は 14.2 以降だけ）、Intel Mac での動作
 - ファイアウォールを有効にした Mac での受信の許可
