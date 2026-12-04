@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Takomic</AssemblyName>
     <RootNamespace>Takomic.Host</RootNamespace>
-    <Version>0.2.5</Version>
+    <Version>0.2.6</Version>
     <Company>Takomic contributors</Company>
     <Product>Takomic</Product>
     <Copyright>Copyright 2026 Shibehasu. Apache-2.0.</Copyright>
@@ -24,6 +24,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="takomic.ico" />
+    <!-- tray frames and the window's takoyaki: made by tools/make_tray_icons.py -->
+    <EmbeddedResource Include="tray\*.ico;tray\*.png" />
   </ItemGroup>
 
 </Project>

@@ -48,6 +48,40 @@ internal static class L
         ["接続中（マイクの音は届いていません）：{0}"] = "Connected, no mic audio: {0}",
         ["接続中（無音が届いています）：{0}"] = "Connected, receiving silence: {0}",
         ["待機中（スマホからの接続を待っています）"] = "Waiting for a phone to connect",
+        // main window (0.2.6)
+        ["Takomic を開く"] = "Open Takomic",
+        ["接続中：{0}"] = "Connected: {0}",
+        ["スマホを Windows のマイクにする"] = "Use your phone as a Windows microphone",
+        ["スマホの Takomic アプリでたこ焼きをタップすると、声が届きはじめます。"] =
+            "Tap the takoyaki in the Takomic app on your phone to start sending your voice.",
+        ["まずスマホをつなぎます。下の QR コードをスマホで読み取ってください。"] =
+            "First, connect your phone: scan the QR code below with it.",
+        ["スマホの声を「CABLE Output」へ流しています。"] = "Your phone's voice is going to \"CABLE Output\".",
+        ["スマホをつなぐ"] = "Connect a phone",
+        ["もう一台つなぐ"] = "Connect another phone",
+        ["QR コードを閉じる"] = "Close the QR code",
+        ["つないだスマホ"] = "Paired phones",
+        ["、"] = ", ",
+        ["　ほか {0} 台"] = " and {0} more",
+        ["もう一台つなぐ（QR コードを表示）"] = "Connect another phone (show QR code)",
+        ["使い方"] = "How to use",
+        ["VB-CABLE が入っていません。"] = "VB-CABLE is not installed.",
+        ["スマホの声を Windows のマイクとして使うには、無料の仮想オーディオ機器「VB-CABLE」が必要です。"] =
+            "To use your phone's voice as a Windows microphone, Takomic needs VB-CABLE, a free virtual audio device.",
+        ["Zoom、Teams、Discord など話すアプリのマイク設定で、次を選んでください："] =
+            "In the app you talk in (Zoom, Teams, Discord…), choose this as the microphone:",
+        ["どのアプリでも使う既定のマイクにするには、Windows のサウンド設定の「入力」で選びます。"] =
+            "To make it the default microphone for every app, choose it under \"Input\" in Windows' Sound settings.",
+        ["Windows のサウンド設定を開く"] = "Open Windows Sound settings",
+        ["たこ焼きをタスク バーに出しておく"] = "Keep the takoyaki on the taskbar",
+        ["Windows 11 では、新しいアイコンはタスク バー右下の「^」の中に隠れます。「^」を開き、たこ焼きのアイコンをタスク バーへドラッグすると、いつでも見えるようになります。"] =
+            "Windows 11 hides new icons under the \"^\" at the right end of the taskbar. Open \"^\" and drag the takoyaki icon onto the taskbar to keep it in view.",
+        ["または「設定 → 個人用設定 → タスク バー → その他のシステム トレイ アイコン」で Takomic をオンにします。"] =
+            "Or turn Takomic on in Settings → Personalization → Taskbar → Other system tray icons.",
+        ["音を受け取っている間は、たこ焼きから湯気が出ます。左クリックでこの画面、右クリックでメニューが開きます。"] =
+            "Steam rises from the takoyaki while your phone's sound is arriving. Left-click it for this window, right-click for the menu.",
+        ["タスク バーの設定を開く"] = "Open taskbar settings",
+        ["わかりました"] = "Got it",
         // pairing window
         ["Takomic — スマホをつなぐ"] = "Takomic — Connect a phone",
         ["スマホの Takomic アプリで「PC を追加」を押し、\nこの QR コードを読み取ってください。\nスマホと PC は同じ Wi-Fi につないでおきます。"] =

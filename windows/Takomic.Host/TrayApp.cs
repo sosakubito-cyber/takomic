@@ -18,12 +18,22 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem _statusItem = new() { Enabled = false };
     private readonly ToolStripMenuItem _autostartItem = new(L.T("Windows の起動時に開始")) { CheckOnClick = true };
     private readonly SynchronizationContext _ui;
-    private PairForm? _pairForm;
+    private readonly bool _atSignIn;
+    private readonly Icon _trayIdle;
+    private readonly Icon[] _traySteam;
+    private readonly System.Windows.Forms.Timer _steam = new() { Interval = 250 }; // 4 fps
+    private int _steamFrame;
+    private MainForm? _main;
+    private bool _showWhenReady;
     private DevicesForm? _devicesForm;
 
-    public TrayApp()
+    public TrayApp(bool atSignIn)
     {
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+        _atSignIn = atSignIn;
+        _trayIdle = LoadTrayIcon("tray_idle.ico");
+        _traySteam = Enumerable.Range(0, 4).Select(i => LoadTrayIcon($"tray_steam{i}.ico")).ToArray();
+        _steam.Tick += (_, _) => _tray!.Icon = _traySteam[_steamFrame++ % _traySteam.Length];
         _identity = HostIdentity.LoadOrCreate();
         _store = new PairingStore();
         _server = new StreamServer(_identity, _store, _audio);
@@ -31,7 +41,10 @@ internal sealed class TrayApp : ApplicationContext
         var menu = new ContextMenuStrip();
         menu.Items.Add(_statusItem);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(L.T("スマホをつなぐ（QR コードを表示）"), null, (_, _) => ShowPair());
+        var open = new ToolStripMenuItem(L.T("Takomic を開く"), null, (_, _) => ShowMain());
+        open.Font = new Font(open.Font, FontStyle.Bold);
+        menu.Items.Add(open);
+        menu.Items.Add(L.T("スマホをつなぐ（QR コードを表示）"), null, (_, _) => ShowMain(qr: true));
         menu.Items.Add(L.T("つないだスマホ…"), null, (_, _) => ShowDevices());
         menu.Items.Add(new ToolStripSeparator());
         _autostartItem.Checked = IsAutostart();
@@ -39,20 +52,17 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add(_autostartItem);
         menu.Items.Add(L.T("記録（ログ）を開く"), null, (_, _) => OpenLog());
         menu.Items.Add(L.T("VB-CABLE を入れる…"), null, async (_, _) => await InstallCableAsync());
-        menu.Items.Add(L.T("既定のスピーカーを元に戻す"), null, (_, _) =>
-        {
-            var msg = AudioDefaults.RestoreRealSpeaker()
-                ? L.F("既定のスピーカー：{0}", AudioDefaults.DefaultName(NAudio.CoreAudioApi.DataFlow.Render))
-                : L.T("戻せるスピーカーが見つかりませんでした。");
-            _tray.ShowBalloonTip(3000, "Takomic", msg, ToolTipIcon.Info);
-        });
+        menu.Items.Add(L.T("既定のスピーカーを元に戻す"), null, (_, _) => RestoreSpeaker());
         menu.Items.Add(L.T("VB-CABLE について（www.vb-cable.com・寄付）"), null, (_, _) => OpenUrl("https://vb-cable.com/"));
         menu.Items.Add(L.T("Takomic をアンインストール…"), null, (_, _) => Installer.Uninstall(this));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(L.T("終了"), null, (_, _) => ExitThread());
 
-        _tray = new NotifyIcon { Icon = AppIcon, Text = "Takomic", ContextMenuStrip = menu, Visible = true };
-        _tray.DoubleClick += (_, _) => ShowPair();
+        _tray = new NotifyIcon { Icon = _trayIdle, Text = "Takomic", ContextMenuStrip = menu, Visible = true };
+        _tray.MouseClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left) ShowMain(); // right click keeps the menu
+        };
 
         _audio.StateChanged += () => Post(UpdateStatus);
         _server.StateChanged += () => Post(UpdateStatus);
@@ -81,6 +91,11 @@ internal sealed class TrayApp : ApplicationContext
         }
         _watchdog.Start();
         UpdateStatus();
+        _main?.PortReady();
+        if (_showWhenReady)
+        {
+            ShowMain();
+        }
         if (!VbCableSetup.IsInstalled())
         {
             await InstallCableAsync();
@@ -91,9 +106,11 @@ internal sealed class TrayApp : ApplicationContext
                 L.T("Windows の既定のスピーカーが「CABLE Input」になっています。このままだと PC の音が聞こえず、マイクに混ざります。") +
                 L.T("「設定 → システム → サウンド → 出力」でいつものスピーカーを選んでください。"), ToolTipIcon.Warning);
         }
-        if (_store.Devices.Count == 0)
+        if (!_atSignIn || _store.Devices.Count == 0)
         {
-            ShowPair(); // first run: go straight to pairing
+            // Started from the Start menu or desktop: open the window. At sign-in stay in the tray,
+            // except on first run (no phone yet), which goes straight to pairing.
+            ShowMain();
         }
     }
 
@@ -113,47 +130,85 @@ internal sealed class TrayApp : ApplicationContext
     }
 
     /// <summary>Called when the user starts Takomic again while it is already running.</summary>
-    public void BringToFront() => Post(ShowPair);
+    public void BringToFront() => Post(() => ShowMain());
 
     private void UpdateStatus()
     {
         string text;
+        StatusKind kind;
+        var dev = _server.ActiveDevice;
         if (_audio.CableMissing)
         {
             text = L.T("VB-CABLE が見つかりません");
+            kind = StatusKind.Problem;
         }
         else if (!_audio.IsReady)
         {
             text = L.T("音声の出力を準備中…");
+            kind = StatusKind.Problem;
         }
-        else if (_server.ActiveDevice is { } dev)
+        else if (dev != null)
         {
-            text = _server.ActiveFlow switch
+            (text, kind) = _server.ActiveFlow switch
             {
-                AudioFlow.PingsOnly => L.F("接続中（マイクの音は届いていません）：{0}", dev),
-                AudioFlow.Zeros => L.F("接続中（無音が届いています）：{0}", dev),
-                _ => L.F("受信中：{0}", dev),
+                AudioFlow.PingsOnly => (L.F("接続中（マイクの音は届いていません）：{0}", dev), StatusKind.Connected),
+                AudioFlow.Zeros => (L.F("接続中（無音が届いています）：{0}", dev), StatusKind.Connected),
+                AudioFlow.Audio => (L.F("受信中：{0}", dev), StatusKind.Receiving),
+                _ => (L.F("接続中：{0}", dev), StatusKind.Connected),
             };
         }
         else
         {
             text = L.T("待機中（スマホからの接続を待っています）");
+            kind = StatusKind.Waiting;
         }
         _statusItem.Text = text;
         _tray.Text = ("Takomic — " + text)[..Math.Min(63, ("Takomic — " + text).Length)];
+        if (kind == StatusKind.Receiving)
+        {
+            if (!_steam.Enabled) _steam.Start(); // steam rises while the phone's sound arrives
+        }
+        else if (_steam.Enabled || _tray.Icon != _trayIdle)
+        {
+            _steam.Stop();
+            _tray.Icon = _trayIdle;
+        }
+        if (_main is { IsDisposed: false })
+        {
+            _main.SetStatus(kind, text, dev);
+            _main.SetAudioSetup(_audio.CableMissing, _main.Visible && AudioDefaults.IsCableInputDefaultOutput());
+        }
     }
 
-    private void ShowPair()
+    /// <summary>Opens (or brings forward) the main window; <paramref name="qr"/> also shows a pairing QR code.</summary>
+    private void ShowMain(bool qr = false)
     {
-        if (_server.Port == 0) return;
-        if (_pairForm is { IsDisposed: false })
+        if (_server.Port == 0)
         {
-            _pairForm.Activate();
+            _showWhenReady = true; // still starting: open once the server listens
             return;
         }
-        _pairForm = new PairForm(_store, _identity, _server.Port);
-        _pairForm.Show();
-        _pairForm.Activate();
+        _showWhenReady = false;
+        if (_main is not { IsDisposed: false })
+        {
+            _main = new MainForm(_store, _identity, () => _server.Port,
+                () => _ = InstallCableAsync(), ShowDevices, RestoreSpeaker);
+            _main.Activated += (_, _) => UpdateStatus();
+        }
+        UpdateStatus();
+        if (!_main.Visible) _main.Show();
+        if (_main.WindowState == FormWindowState.Minimized) _main.WindowState = FormWindowState.Normal;
+        if (qr) _main.RequestQr();
+        _main.Activate();
+    }
+
+    private void RestoreSpeaker()
+    {
+        var msg = AudioDefaults.RestoreRealSpeaker()
+            ? L.F("既定のスピーカー：{0}", AudioDefaults.DefaultName(NAudio.CoreAudioApi.DataFlow.Render))
+            : L.T("戻せるスピーカーが見つかりませんでした。");
+        _tray.ShowBalloonTip(3000, "Takomic", msg, ToolTipIcon.Info);
+        UpdateStatus();
     }
 
     private void ShowDevices()
@@ -183,6 +238,7 @@ internal sealed class TrayApp : ApplicationContext
     protected override void ExitThreadCore()
     {
         _watchdog.Stop();
+        _steam.Stop();
         _tray.Visible = false;
         _mdns.Dispose();
         _server.DisposeAsync().AsTask().Wait(3000);
@@ -190,6 +246,22 @@ internal sealed class TrayApp : ApplicationContext
         _tray.Dispose();
         Log.Info("exited");
         base.ExitThreadCore();
+    }
+
+    /// <summary>A tray frame from tray/*.ico at the taskbar's small-icon size (16, 20, 24 or 32 px).</summary>
+    private static Icon LoadTrayIcon(string name)
+    {
+        using var s = typeof(TrayApp).Assembly.GetManifestResourceStream("Takomic.Host.tray." + name);
+        return s != null ? new Icon(s, SystemInformation.SmallIconSize) : AppIcon;
+    }
+
+    /// <summary>A picture from tray/*.png (the main window's takoyaki).</summary>
+    public static Image LoadImage(string name)
+    {
+        using var s = typeof(TrayApp).Assembly.GetManifestResourceStream("Takomic.Host.tray." + name);
+        if (s == null) return AppIcon.ToBitmap();
+        using var img = Image.FromStream(s);
+        return new Bitmap(img); // detach from the stream
     }
 
     private static Icon LoadIcon()

@@ -178,7 +178,7 @@ internal sealed class StreamServer : IAsyncDisposable
         await CloseAsync(ws, new
         {
             type = "invite",
-            uri = PairForm.PairUri(_store, _identity, Port, token),
+            uri = PairPanel.PairUri(_store, _identity, Port, token),
             expiresIn = (int)Math.Round((expires - DateTime.UtcNow).TotalSeconds),
         });
     }

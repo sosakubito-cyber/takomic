@@ -20,6 +20,10 @@ internal static class Installer
     public static string InstalledExe => Path.Combine(InstallDir, "Takomic.exe");
     private static string StartMenuLink => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.Programs), AppName + ".lnk");
+    private static string DesktopLink => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), AppName + ".lnk");
+    /// <summary>Set in the "Apps" entry once a desktop shortcut was made, so updates don't bring back one the user deleted.</summary>
+    private const string DesktopLinkMadeValue = "TakomicDesktopShortcut";
 
     public static bool IsRunningInstalled =>
         string.Equals(Path.GetFullPath(Environment.ProcessPath ?? ""), Path.GetFullPath(InstalledExe),
@@ -91,6 +95,19 @@ internal static class Installer
             Autostart.Set(true, InstalledExe);
             using (var k = Registry.CurrentUser.CreateSubKey(UninstallKey))
             {
+                // Desktop shortcut: on a new install, and once for installs from before 0.2.6.
+                if (k.GetValue(DesktopLinkMadeValue) == null)
+                {
+                    try
+                    {
+                        CreateShortcut(DesktopLink, InstalledExe);
+                        k.SetValue(DesktopLinkMadeValue, 1, RegistryValueKind.DWord);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn($"desktop shortcut not made: {ex.Message}");
+                    }
+                }
                 var v = Application.ProductVersion.Split('+')[0];
                 k.SetValue("DisplayName", AppName);
                 k.SetValue("DisplayVersion", v);
@@ -133,6 +150,7 @@ internal static class Installer
             Autostart.Remove();
             Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false);
             if (File.Exists(StartMenuLink)) File.Delete(StartMenuLink);
+            if (IsOurShortcut(DesktopLink)) File.Delete(DesktopLink);
             if (removeData)
             {
                 TryDeleteDir(Paths.DataDir);
@@ -205,14 +223,33 @@ internal static class Installer
         try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
     }
 
-    private static void CreateShortcut(string lnk, string target)
+    /// <summary>A .lnk to <paramref name="target"/> with its takoyaki icon (the exe's first icon).</summary>
+    internal static void CreateShortcut(string lnk, string target)
     {
         var shellType = Type.GetTypeFromProgID("WScript.Shell")!;
         dynamic shell = Activator.CreateInstance(shellType)!;
         dynamic sc = shell.CreateShortcut(lnk);
         sc.TargetPath = target;
         sc.WorkingDirectory = Path.GetDirectoryName(target);
+        sc.IconLocation = target + ",0";
         sc.Description = "Takomic — スマホを Windows のマイクにする";
         sc.Save();
+    }
+
+    /// <summary>True when <paramref name="lnk"/> exists and points at our installed exe (never delete another app's shortcut).</summary>
+    internal static bool IsOurShortcut(string lnk, string? target = null)
+    {
+        if (!File.Exists(lnk)) return false;
+        try
+        {
+            var shellType = Type.GetTypeFromProgID("WScript.Shell")!;
+            dynamic shell = Activator.CreateInstance(shellType)!;
+            dynamic sc = shell.CreateShortcut(lnk);
+            return string.Equals((string)sc.TargetPath, target ?? InstalledExe, StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
     }
 }

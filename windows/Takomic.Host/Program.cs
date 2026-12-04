@@ -2,6 +2,9 @@ namespace Takomic.Host;
 
 internal static class Program
 {
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(int processId);
+
     private static readonly string ShowEventName = @"Local\Takomic.Host.Show" + Paths.Profile;
 
     [STAThread]
@@ -40,6 +43,23 @@ internal static class Program
             return;
         }
 
+#if DEBUG
+        if (args.Length >= 2 && args[0] == "--render-previews")
+        {
+            // Debug builds only: saves PNGs of the main window in its states (owner previews).
+            Previews.Render(args[1]);
+            return;
+        }
+        if (args.Length >= 2 && args[0] == "--selftest-shortcut")
+        {
+            // Debug builds only: makes the installer's shortcut in a given folder (not the Desktop).
+            var lnk = Path.Combine(args[1], "Takomic.lnk");
+            Installer.CreateShortcut(lnk, Environment.ProcessPath!);
+            Log.Info($"selftest: shortcut {lnk} -> ours={Installer.IsOurShortcut(lnk, Environment.ProcessPath)}");
+            return;
+        }
+#endif
+
         if (args.Contains("--uninstall"))
         {
             // Stop the running installed instance first so its files can be removed.
@@ -60,7 +80,9 @@ internal static class Program
             {
                 return; // the other sign-in path (task or Run entry) already started Takomic
             }
-            // Already running: ask it to show the pairing QR code instead of starting twice.
+            // Already running: ask it to open its window instead of starting twice. This process was
+            // started by the user, so it may hand the foreground to the running one.
+            AllowSetForegroundWindow(-1); // ASFW_ANY
             try
             {
                 using var ev = EventWaitHandle.OpenExisting(ShowEventName);
@@ -79,7 +101,7 @@ internal static class Program
             Autostart.Repair(Installer.InstalledExe);
         }
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
-        var app = new TrayApp();
+        var app = new TrayApp(atSignIn: args.Contains(Autostart.Arg));
         var listener = new Thread(() =>
         {
             while (show.WaitOne())
