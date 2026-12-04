@@ -4,9 +4,9 @@ App Store Connect に入れた文面の原本。変えるときはここを直�
 
 - アプリ名：Takomic
 - 主カテゴリ：仕事効率化 (Productivity)／副カテゴリ：ユーティリティ (Utilities)
-- サポート URL：https://takomic.shibehasu.com/support/
-- マーケティング URL：https://takomic.shibehasu.com/
-- プライバシーポリシー URL：https://takomic.shibehasu.com/privacy/
+- サポート URL：https://sosakubito-cyber.github.io/takomic/support/
+- マーケティング URL：https://sosakubito-cyber.github.io/takomic/
+- プライバシーポリシー URL：https://sosakubito-cyber.github.io/takomic/privacy/
 - 著作権：2026 Shibehasu Inc.
 - App のプライバシー：データの収集なし
 - 価格：無料
@@ -32,7 +32,7 @@ Takomic（タコマイク）は、iPhone を Windows PC の「マイク」にす
 ・アカウント登録は不要。音声はどこにも保存せず、運営者のサーバーにも送りません
 
 ■ 使い方
-1. PC に Takomic for Windows（無料）を入れます。ダウンロード：https://takomic.shibehasu.com/support/
+1. PC に Takomic for Windows（無料）を入れます。ダウンロード：https://sosakubito-cyber.github.io/takomic/support/
 2. PC に表示された QR コードを、このアプリで読み取ります
 3. たこ焼きをタップすると、iPhone が PC のマイクになります
 
@@ -63,7 +63,7 @@ WHAT IT DOES
 • No account. Your voice is never stored and never sent to our servers
 
 HOW TO USE
-1. Install Takomic for Windows (free) on your PC: https://takomic.shibehasu.com/support/
+1. Install Takomic for Windows (free) on your PC: https://sosakubito-cyber.github.io/takomic/support/
 2. Scan the QR code shown on the PC with this app
 3. Tap the takoyaki — your iPhone is now the PC's microphone
 
@@ -78,7 +78,7 @@ VB-CABLE is a product of VB-Audio Software (www.vb-cable.com).
 Takomic is the iPhone half of a pair: the free Windows app "Takomic for Windows" receives the iPhone's microphone audio over the local network and presents it to Windows as a microphone through VB-CABLE (a free virtual audio driver by VB-Audio Software). There is no account, no sign-in and no server; nothing leaves the user's own devices.
 
 How to test (needs a Windows 10/11 PC on the same Wi-Fi as the iPhone):
-1. On the PC, download https://takomic.shibehasu.com/download/Takomic.exe and open it (no administrator rights needed). If SmartScreen appears, choose More info → Run anyway. Accept the offer to install VB-CABLE (Windows asks for confirmation).
+1. On the PC, download https://github.com/sosakubito-cyber/takomic/releases/latest/download/Takomic.exe and open it (no administrator rights needed). If SmartScreen appears, choose More info → Run anyway. Accept the offer to install VB-CABLE (Windows asks for confirmation).
 2. The PC shows a QR code. In the iPhone app, tap "Add a PC (scan QR code)" and scan it. Allow Local Network access when asked.
 3. Tap the takoyaki to start. On the PC, open Notepad, press Win+H and speak to the iPhone: the text appears. Any app can use "CABLE Output (VB-Audio Virtual Cable)" as its microphone.
 4. Turn on "Hear the PC" to play the PC's sound on the iPhone.

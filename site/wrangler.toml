@@ -1,21 +1,9 @@
-# takomic.shibehasu.com — Takomic's public pages (privacy, support) and the Windows download.
+# takomic.shibehasu.com — retired. Takomic's pages are on GitHub Pages (../pages) and the
+# Windows build is a GitHub Release. This worker only redirects old links there.
 # Deploy from this folder:  npx wrangler deploy
-# Upload a new Windows build:
-#   npx wrangler r2 object put takomic-downloads/Takomic.exe --file ../windows/dist/Takomic.exe --remote
-#   npx wrangler r2 object put takomic-downloads/Takomic.exe.sha256 --file ../windows/dist/Takomic.exe.sha256 --remote
 name = "takomic-site"
 main = "src/worker.js"
 compatibility_date = "2026-07-01"
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "takomic.shibehasu.com", custom_domain = true }]
-
-[assets]
-directory = "./public"
-binding = "ASSETS"
-not_found_handling = "404-page"
-run_worker_first = true   # so plain http:// is redirected to https:// before any asset is served
-
-[[r2_buckets]]
-binding = "DOWNLOADS"
-bucket_name = "takomic-downloads"

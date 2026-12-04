@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://apps.apple.com/jp/app/id6837982623"><img alt="iPhone：App Store" src="https://img.shields.io/badge/iPhone-App%20Store-0D96F6?logo=apple&logoColor=white"></a>
-  <a href="https://takomic.shibehasu.com/download/Takomic.exe"><img alt="Windows：ダウンロード" src="https://img.shields.io/badge/Windows%2010%2F11-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-2F5DB3?logo=windows&logoColor=white"></a>
+  <a href="https://github.com/sosakubito-cyber/takomic/releases/latest/download/Takomic.exe"><img alt="Windows：ダウンロード" src="https://img.shields.io/badge/Windows%2010%2F11-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-2F5DB3?logo=windows&logoColor=white"></a>
   <a href="LICENSE"><img alt="ライセンス：Apache 2.0" src="https://img.shields.io/badge/License-Apache%202.0-D9A441"></a>
 </p>
 
@@ -43,13 +43,15 @@
 
 ## 使い方
 
-1. **Windows（10/11、x64）で：** [`Takomic.exe`](https://takomic.shibehasu.com/download/Takomic.exe) をダウンロードして実行します。自分のユーザーだけに入り（管理者権限は不要）、Windows の起動時に自動で立ち上がり、QR コードを表示します
+1. **Windows（10/11、x64）で：** [`Takomic.exe`](https://github.com/sosakubito-cyber/takomic/releases/latest/download/Takomic.exe) をダウンロードして実行します。自分のユーザーだけに入り（管理者権限は不要）、Windows の起動時に自動で立ち上がり、QR コードを表示します
    - 無料の仮想オーディオ機器 [VB-CABLE](https://vb-cable.com/) を使います。入っていなければ、同意のうえで Takomic が入れます（Windows の確認が出ます）
    - Windows ファイアウォールの確認が出たら、許可してください
 2. **iPhone（iOS 17 以上）で：** [App Store の Takomic](https://apps.apple.com/jp/app/id6837982623) を入れ、「PC を追加」を押して QR コードを読みます
 3. **話す。** たこ焼きを長押しすると始まります。Windows のアプリがマイクを拾わないときは、入力機器に「CABLE Output」を選びます
 
-Windows からは「設定 → アプリ」、または Takomic のトレイメニューから削除できます。
+**あとから別の iPhone をつなぐとき**（機種変更や2台目）：Windows のタスクトレイにあるたこ焼きのアイコンを右クリック →「スマホをつなぐ（QR コードを表示）」を選び、新しい iPhone の Takomic で読み取ります。QR コードは 5 分間・1 回だけ使えます。使わなくなった iPhone は、同じメニューの「つないだスマホ…」から登録を解除できます。
+
+Windows からは「設定 → アプリ」、または Takomic のトレイメニューから削除できます。Windows 版の過去の版は [Releases](https://github.com/sosakubito-cyber/takomic/releases) にあります。
 
 ## しくみ
 
@@ -71,7 +73,7 @@ Windows には、アプリが自分でマイクを追加するための公開さ
 | 再起動後に Takomic が立ち上がらない | スタートメニューから Takomic を一度開いてください。自動起動の設定を直します |
 | PC に自分の音が返ってくる | iPhone の「ノイズ抑制」をオンにするか、「PC の音を聞く」をイヤホンで使ってください |
 
-サポート：[takomic.shibehasu.com/support](https://takomic.shibehasu.com/support/) ・ プライバシー：[takomic.shibehasu.com/privacy](https://takomic.shibehasu.com/privacy/)
+サポート：[サポート](https://sosakubito-cyber.github.io/takomic/support/) ・ プライバシー：[プライバシーポリシー](https://sosakubito-cyber.github.io/takomic/privacy/)
 
 ## ソースからのビルド
 
@@ -81,7 +83,7 @@ Windows には、アプリが自分でマイクを追加するための公開さ
 | iOS 版（Swift、SwiftUI、SceneKit） | `ios` | `cd ios && xcodegen generate && open iPhoneMic.xcodeproj` |
 | 通信の試験 | `tests/fake_phone.py` | 動いている Windows 版に対してスマホのふりをする（登録、送信、乗っ取り、鍵の不一致、音の到着など） |
 | たこ焼きの立体とアイコン | `tools/` | Blender 4.5 で `tools/blender_takoyaki.py`、続けて `tools/export_takoyaki_model.py` と `tools/compose_takoyaki.py` |
-| ウェブサイト | `site/` | Cloudflare Workers の静的サイトとダウンロード（`npx wrangler deploy`） |
+| ウェブページ | `pages/` | GitHub Pages。push すると `.github/workflows/pages.yml` が公開する |
 
 `legacy/` は最初の試作（Safari＋Tailscale＋Python）で、今は保守していません。`windows/` に変更を push するたびに、GitHub Actions が Windows 版の exe を作ります。
 

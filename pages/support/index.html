@@ -2,13 +2,14 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Takomic サポート / Support</title>
-<link rel="icon" href="/icon.png">
-<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../style.css">
 </head>
 <body>
-<header><a class="brand" href="/">Takomic</a><nav><a href="/support/" aria-current="page">サポート / Support</a><a href="/privacy/">プライバシー / Privacy</a></nav></header>
+<header><a class="brand" href="../">Takomic</a><nav><a href="../support/" aria-current="page">サポート / Support</a><a href="../privacy/">プライバシー / Privacy</a><a href="https://github.com/sosakubito-cyber/takomic">GitHub</a></nav></header>
 <main>
 <p class="lang"><a href="#ja">日本語</a> · <a href="#en">English</a></p>
 
@@ -24,8 +25,8 @@
 
 <h2>Windows 版のダウンロード</h2>
 <div class="card">
-<p><a class="button" href="/download/Takomic.exe">Takomic for Windows をダウンロード</a></p>
-<p class="meta">ファイル 1 つ（約 61 MB）。管理者の権限は不要です。SHA-256：<a href="/download/Takomic.exe.sha256">Takomic.exe.sha256</a><br>
+<p><a class="button" href="https://github.com/sosakubito-cyber/takomic/releases/latest/download/Takomic.exe">Takomic for Windows をダウンロード</a></p>
+<p class="meta">ファイル 1 つ（約 61 MB）。管理者の権限は不要です。SHA-256：<a href="https://github.com/sosakubito-cyber/takomic/releases/latest/download/Takomic.exe.sha256">Takomic.exe.sha256</a><br>
 開くと「Windows によって PC が保護されました」と出ることがあります。そのときは「詳細情報」→「実行」を押してください（署名の準備中です）。</p>
 </div>
 
@@ -35,8 +36,17 @@
 <li>VB-CABLE がなければ、案内に従って入れます（Windows の確認が2回ほど出ます）。</li>
 <li>PC に QR コードが表示されます。出ていなければ、トレイのアイコンを右クリック →「スマホをつなぐ」。</li>
 <li>iPhone の Takomic で「PC を追加（QR コードを読む）」を押し、QR コードを読み取ります。「ローカルネットワーク」の許可を求められたら「許可」を押します。</li>
-<li>たこ焼きをタップすると、iPhone が PC のマイクになります。PC で音声入力（<kbd>Win</kbd> + <kbd>H</kbd>）や Zoom を使ってください。</li>
+<li>たこ焼きを押すと（バージョン 1.0.3 からは長押し）、iPhone が PC のマイクになります。PC で音声入力（<kbd>Win</kbd> + <kbd>H</kbd>）や Zoom を使ってください。</li>
 </ol>
+
+<h2>あとから別の iPhone をつなぐ</h2>
+<p>機種変更したときや、2台目の iPhone を使いたいときの手順です。</p>
+<ol>
+<li>PC で、タスクトレイのたこ焼きのアイコンを右クリック →「スマホをつなぐ（QR コードを表示）」を選びます。アイコンをダブルクリックするか、スタートメニューから Takomic をもう一度開いても、同じ画面が出ます。</li>
+<li>新しい iPhone に App Store から Takomic を入れ、「PC を追加（QR コードを読む）」で読み取ります。QR コードは 5 分間・1 回だけ使えます。時間が切れたら、画面を開き直してください。</li>
+<li>使わなくなった iPhone は、トレイのメニュー「つないだスマホ…」から登録を解除できます。</li>
+</ol>
+<p>iPhone を別の PC につなぎ替えるときは、iPhone の Takomic の右上「…」→「別の PC につなぐ」で、その PC の QR コードを読みます。</p>
 
 <h2>よくある質問</h2>
 <dl>
@@ -55,7 +65,7 @@
 </dl>
 
 <h2>お問い合わせ</h2>
-<p>不具合・ご要望は <a href="mailto:developer@shibehasu.com?subject=Takomic">developer@shibehasu.com</a> へ（件名に「Takomic」とお書きください）。<br>運営：株式会社シベハス</p>
+<p>不具合・ご要望は <a href="https://github.com/sosakubito-cyber/takomic/issues">GitHub の Issues</a> へお寄せください。</p>
 </section>
 
 <hr>
@@ -72,8 +82,8 @@
 
 <h2>Download for Windows</h2>
 <div class="card">
-<p><a class="button" href="/download/Takomic.exe">Download Takomic for Windows</a></p>
-<p class="meta">A single file (about 61 MB). No administrator rights needed. SHA-256: <a href="/download/Takomic.exe.sha256">Takomic.exe.sha256</a><br>
+<p><a class="button" href="https://github.com/sosakubito-cyber/takomic/releases/latest/download/Takomic.exe">Download Takomic for Windows</a></p>
+<p class="meta">A single file (about 61 MB). No administrator rights needed. SHA-256: <a href="https://github.com/sosakubito-cyber/takomic/releases/latest/download/Takomic.exe.sha256">Takomic.exe.sha256</a><br>
 If Windows shows "Windows protected your PC", click <em>More info</em> → <em>Run anyway</em> (code signing is in progress).</p>
 </div>
 
@@ -83,8 +93,17 @@ If Windows shows "Windows protected your PC", click <em>More info</em> → <em>R
 <li>If VB-CABLE is missing, follow the prompt to install it (Windows asks for confirmation about twice).</li>
 <li>A QR code appears on the PC. If not, right-click the tray icon → <em>Connect a phone</em>.</li>
 <li>In Takomic on the iPhone, tap <em>Add a PC (scan QR code)</em> and scan it. Allow Local Network access when asked.</li>
-<li>Tap the takoyaki: your iPhone is now the PC's microphone. Use voice typing (<kbd>Win</kbd> + <kbd>H</kbd>), Zoom and so on.</li>
+<li>Press the takoyaki (press and hold from version 1.0.3): your iPhone is now the PC's microphone. Use voice typing (<kbd>Win</kbd> + <kbd>H</kbd>), Zoom and so on.</li>
 </ol>
+
+<h2>Adding another iPhone later</h2>
+<p>For a new iPhone, or a second one:</p>
+<ol>
+<li>On the PC, right-click the takoyaki icon in the notification area → <em>Connect a phone (show QR code)</em>. Double-clicking the icon, or opening Takomic again from the Start menu, shows the same window.</li>
+<li>Install Takomic from the App Store on the new iPhone, tap <em>Add a PC (scan QR code)</em> and scan it. A QR code works once, for 5 minutes. If it expires, open the window again.</li>
+<li>To remove an iPhone you no longer use, choose <em>Paired phones…</em> in the tray menu.</li>
+</ol>
+<p>To move an iPhone to a different PC, tap <em>…</em> at the top right of Takomic on the iPhone → <em>Connect to another PC</em>, and scan that PC's QR code.</p>
 
 <h2>FAQ</h2>
 <dl>
@@ -103,9 +122,9 @@ If Windows shows "Windows protected your PC", click <em>More info</em> → <em>R
 </dl>
 
 <h2>Contact</h2>
-<p>Bugs and requests: <a href="mailto:developer@shibehasu.com?subject=Takomic">developer@shibehasu.com</a> (please put "Takomic" in the subject).<br>Operated by Shibehasu Inc.</p>
+<p>Bugs and requests: <a href="https://github.com/sosakubito-cyber/takomic/issues">GitHub Issues</a>.</p>
 </section>
 </main>
-<footer>© 2026 Shibehasu Inc. · VB-CABLE is a product of VB-Audio Software (<a href="https://vb-audio.com/Cable/">www.vb-cable.com</a>). VB-CABLE is a donationware, all participations are welcome.</footer>
+<footer>Takomic is open source (Apache 2.0) · <a href="https://github.com/sosakubito-cyber/takomic">GitHub</a> · VB-CABLE is a product of VB-Audio Software (<a href="https://vb-audio.com/Cable/">www.vb-cable.com</a>). VB-CABLE is a donationware, all participations are welcome.</footer>
 </body>
 </html>

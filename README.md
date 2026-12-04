@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://apps.apple.com/app/id6837982623"><img alt="iPhone: App Store" src="https://img.shields.io/badge/iPhone-App%20Store-0D96F6?logo=apple&logoColor=white"></a>
-  <a href="https://takomic.shibehasu.com/download/Takomic.exe"><img alt="Windows: download" src="https://img.shields.io/badge/Windows%2010%2F11-Download-2F5DB3?logo=windows&logoColor=white"></a>
+  <a href="https://github.com/sosakubito-cyber/takomic/releases/latest/download/Takomic.exe"><img alt="Windows: download" src="https://img.shields.io/badge/Windows%2010%2F11-Download-2F5DB3?logo=windows&logoColor=white"></a>
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/License-Apache%202.0-D9A441"></a>
 </p>
 
@@ -43,13 +43,15 @@ Many desktop PCs have no microphone. Takomic lets the iPhone in your pocket fill
 
 ## Get started
 
-1. **On Windows (10/11, x64):** download [`Takomic.exe`](https://takomic.shibehasu.com/download/Takomic.exe) and run it. It installs for your user only (no administrator rights), starts with Windows, and shows a QR code.
+1. **On Windows (10/11, x64):** download [`Takomic.exe`](https://github.com/sosakubito-cyber/takomic/releases/latest/download/Takomic.exe) and run it. It installs for your user only (no administrator rights), starts with Windows, and shows a QR code.
    - Takomic needs [VB-CABLE](https://vb-cable.com/), a free virtual audio device. If it is missing, Takomic offers to install it with your consent (Windows asks for permission).
    - Allow Takomic through the Windows firewall when asked.
 2. **On iPhone (iOS 17+):** install [Takomic from the App Store](https://apps.apple.com/app/id6837982623), tap **Add a PC**, and scan the QR code.
 3. **Talk.** Press and hold the takoyaki to start. If a Windows app does not pick it up, choose **CABLE Output** as its microphone.
 
-Uninstall from **Settings → Apps** on Windows, or from Takomic's tray menu.
+**Another iPhone later** (a new phone, or a second one): right-click the takoyaki icon in the Windows notification area → **Connect a phone (show QR code)**, then scan it from Takomic on the new iPhone. Each QR code works once, for 5 minutes. Remove old phones from **Paired phones…** in the same menu.
+
+Uninstall from **Settings → Apps** on Windows, or from Takomic's tray menu. All Windows versions are on the [Releases](https://github.com/sosakubito-cyber/takomic/releases) page.
 
 ## How it works
 
@@ -71,7 +73,7 @@ Windows has no public API for an app to add its own microphone, so Takomic plays
 | Takomic does not start after a restart | Open Takomic once from the Start menu; it repairs its sign-in task. |
 | The PC hears its own sound | Turn on **Noise suppression** in the iPhone app, or use earphones for **Hear the PC**. |
 
-More help: [takomic.shibehasu.com/support](https://takomic.shibehasu.com/support/) · Privacy: [takomic.shibehasu.com/privacy](https://takomic.shibehasu.com/privacy/)
+More help: [support page](https://sosakubito-cyber.github.io/takomic/support/) · Privacy: [privacy policy](https://sosakubito-cyber.github.io/takomic/privacy/)
 
 ## Build from source
 
@@ -81,7 +83,7 @@ More help: [takomic.shibehasu.com/support](https://takomic.shibehasu.com/support
 | iOS app (Swift, SwiftUI, SceneKit) | `ios` | `cd ios && xcodegen generate && open iPhoneMic.xcodeproj` |
 | Protocol tests | `tests/fake_phone.py` | acts as a phone against a running host (pair, stream, takeover, wrong pin, wrong secret, audio flow) |
 | Takoyaki model and icon | `tools/` | Blender 4.5: `tools/blender_takoyaki.py`, then `tools/export_takoyaki_model.py` and `tools/compose_takoyaki.py` |
-| Website | `site/` | Cloudflare Workers static site and download (`npx wrangler deploy`) |
+| Web pages | `pages/` | GitHub Pages, published by `.github/workflows/pages.yml` on push |
 
 `legacy/` holds the first prototype (Safari + Tailscale + Python) and is no longer maintained. GitHub Actions builds the Windows exe on every push to `windows/`.
 
