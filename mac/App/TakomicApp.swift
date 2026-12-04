@@ -11,7 +11,7 @@ struct TakomicApp: App {
         MenuBarExtra {
             MenuContent().environmentObject(model)
         } label: {
-            Image(nsImage: MenuIcon.image(model.menuState))
+            Image(nsImage: MenuIcon.image(model.menuState, frame: model.steamFrame))
         }
     }
 }
@@ -63,6 +63,9 @@ final class HostModel: ObservableObject {
     @Published private(set) var driverInstalled = false
     @Published private(set) var launchAtLogin = false
     @Published private(set) var lastPaired: String?
+    /// Frame of the steam loop in the menu bar mark (advances only while receiving).
+    @Published private(set) var steamFrame = 0
+    private var steamTimer: Timer?
 
     private(set) var server: StreamServer?
     let store = PairingStore()
@@ -154,6 +157,20 @@ final class HostModel: ObservableObject {
         activeDevice = s.device
         flow = s.flow
         listening = s.listening
+        updateSteam()
+    }
+
+    private func updateSteam() {
+        if menuState == .receiving {
+            guard steamTimer == nil else { return }
+            steamTimer = Timer.scheduledTimer(withTimeInterval: 1 / MenuIcon.framesPerSecond, repeats: true) { [weak self] _ in
+                guard let self else { return }
+                self.steamFrame = (self.steamFrame + 1) % MenuIcon.steamFrames
+            }
+        } else {
+            steamTimer?.invalidate()
+            steamTimer = nil
+        }
     }
 
     // MARK: Pairing

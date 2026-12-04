@@ -62,6 +62,11 @@ static Float32 gRing[kRingFrames * kChannels];
 static SInt64 gWriteEnd = 0;      // one past the last sample time the feed wrote
 static Boolean gHasWritten = false;
 
+// Diagnostics, logged about every 2 s of audio (from the IO threads; one short line each).
+static Float32 gWritePeak = 0, gReadPeak = 0;
+static UInt64 gWriteFrames = 0, gReadFrames = 0, gReadHits = 0;
+static SInt64 gNextWriteLog = 0, gNextReadLog = 0;
+
 static inline Boolean IsDevice(AudioObjectID id) { return id == kObjectID_Mic || id == kObjectID_Feed; }
 static inline Boolean IsStream(AudioObjectID id) { return id == kObjectID_MicStream || id == kObjectID_FeedStream; }
 
@@ -106,7 +111,23 @@ static void RingWrite(SInt64 start, UInt32 frames, const Float32 *src) {
         memcpy(&gRing[(t & (kRingFrames - 1)) * kChannels], &src[i * kChannels], kBytesPerFrame);
     }
     if (start + (SInt64)frames > gWriteEnd) gWriteEnd = start + frames;
+    for (UInt32 i = 0; i < frames * kChannels; i++) {
+        Float32 v = src[i] < 0 ? -src[i] : src[i];
+        if (v > gWritePeak) gWritePeak = v;
+    }
+    gWriteFrames += frames;
+    Boolean logNow = start >= gNextWriteLog;
+    Float32 peak = gWritePeak;
+    UInt64 count = gWriteFrames;
+    if (logNow) {
+        gNextWriteLog = start + 2 * (SInt64)kSampleRate;
+        gWritePeak = 0;
+        gWriteFrames = 0;
+    }
     os_unfair_lock_unlock(&gRingLock);
+    if (logNow && gLog != NULL) {
+        os_log(gLog, "feed write: t=%lld frames=%llu peak=%.4f", (long long)start, (unsigned long long)count, peak);
+    }
 }
 
 static void RingRead(SInt64 start, UInt32 frames, Float32 *dst) {
@@ -117,11 +138,31 @@ static void RingRead(SInt64 start, UInt32 frames, Float32 *dst) {
         if (gHasWritten && t < gWriteEnd && t >= gWriteEnd - kRingFrames) {
             memcpy(&dst[i * kChannels], slot, kBytesPerFrame);
             memset(slot, 0, kBytesPerFrame); // read once: a stopped feed turns into silence
+            gReadHits++;
         } else {
             memset(&dst[i * kChannels], 0, kBytesPerFrame);
         }
     }
+    for (UInt32 i = 0; i < frames * kChannels; i++) {
+        Float32 v = dst[i] < 0 ? -dst[i] : dst[i];
+        if (v > gReadPeak) gReadPeak = v;
+    }
+    gReadFrames += frames;
+    Boolean logNow = start >= gNextReadLog;
+    Float32 peak = gReadPeak;
+    UInt64 count = gReadFrames, hits = gReadHits;
+    SInt64 writeEnd = gWriteEnd;
+    if (logNow) {
+        gNextReadLog = start + 2 * (SInt64)kSampleRate;
+        gReadPeak = 0;
+        gReadFrames = 0;
+        gReadHits = 0;
+    }
     os_unfair_lock_unlock(&gRingLock);
+    if (logNow && gLog != NULL) {
+        os_log(gLog, "mic read: t=%lld frames=%llu from_feed=%llu peak=%.4f feed_end=%lld", (long long)start,
+               (unsigned long long)count, (unsigned long long)hits, peak, (long long)writeEnd);
+    }
 }
 
 // MARK: - IUnknown

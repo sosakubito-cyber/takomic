@@ -20,6 +20,11 @@ final class AudioFeed {
     private var count = 0
     private var primed = false
 
+    // Diagnostics, logged every 5 s while the feed runs.
+    private var statIn = 0, statOut = 0, statSilent = 0, statCalls = 0
+    private var statPeakIn: Float = 0, statPeakOut: Float = 0
+    private var statTimer: DispatchSourceTimer?
+
     private var device = AudioObjectID(kAudioObjectUnknown)
     private var procID: AudioDeviceIOProcID?
     private var running = false
@@ -57,9 +62,12 @@ final class AudioFeed {
                     readPos = (readPos + 1) % Self.capacity
                     count -= 1
                 }
-                ring[(readPos + count) % Self.capacity] = Float(s) / 32768
+                let f = Float(s) / 32768
+                ring[(readPos + count) % Self.capacity] = f
                 count += 1
+                statPeakIn = max(statPeakIn, abs(f))
             }
+            statIn += n
             if count > Self.maxLatency { // fell behind (clock drift, a burst after a stall)
                 let drop = count - Self.trimTo
                 readPos = (readPos + drop) % Self.capacity
@@ -81,8 +89,12 @@ final class AudioFeed {
             for i in 0..<n {
                 let v = i < take ? ring[(readPos + i) % Self.capacity] : 0
                 for c in 0..<ch { out[i * ch + c] = v }
+                statPeakOut = max(statPeakOut, abs(v))
             }
         }
+        statOut += take
+        statSilent += frames - take
+        statCalls += 1
         readPos = (readPos + take) % Self.capacity
         count -= take
         if primed && take < frames { primed = false } // underrun: wait for 40 ms again
@@ -126,17 +138,49 @@ final class AudioFeed {
         }
         procID = proc
         running = true
-        Log.info("feed: playing into Takomic Microphone")
+        Log.info("feed: playing into Takomic Microphone (\(Self.describe(device)))")
+        let t = DispatchSource.makeTimerSource(queue: control)
+        t.schedule(deadline: .now() + 5, repeating: 5)
+        t.setEventHandler { [weak self] in self?.logStats() }
+        t.resume()
+        statTimer = t
     }
 
     private func stopLocked() {
         guard running, let proc = procID else { return }
+        statTimer?.cancel()
+        statTimer = nil
         AudioDeviceStop(device, proc)
         AudioDeviceDestroyIOProcID(device, proc)
         procID = nil
         running = false
         clear()
         Log.info("feed: stopped")
+    }
+
+    private func logStats() {
+        os_unfair_lock_lock(&lock)
+        let s = (statIn, statPeakIn, statOut, statPeakOut, statSilent, statCalls, count)
+        statIn = 0; statOut = 0; statSilent = 0; statCalls = 0; statPeakIn = 0; statPeakOut = 0
+        os_unfair_lock_unlock(&lock)
+        Log.info(String(format: "feed: 5 s in %d samples (peak %.3f), out %d samples (peak %.3f), silence %d, %d IO calls, buffered %d",
+                        s.0, s.1, s.2, s.3, s.4, s.5, s.6))
+    }
+
+    private static func describe(_ dev: AudioObjectID) -> String {
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreamFormat,
+                                              mScope: kAudioObjectPropertyScopeOutput,
+                                              mElement: kAudioObjectPropertyElementMain)
+        var f = AudioStreamBasicDescription()
+        var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+        AudioObjectGetPropertyData(dev, &addr, 0, nil, &size, &f)
+        var frames: UInt32 = 0
+        var faddr = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyBufferFrameSize,
+                                               mScope: kAudioObjectPropertyScopeGlobal,
+                                               mElement: kAudioObjectPropertyElementMain)
+        size = 4
+        AudioObjectGetPropertyData(dev, &faddr, 0, nil, &size, &frames)
+        return "\(Int(f.mSampleRate)) Hz, \(f.mChannelsPerFrame) ch, \(f.mBitsPerChannel) bit, \(frames) frames per IO"
     }
 
     static func deviceID(uid: String) -> AudioObjectID {
