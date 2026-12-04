@@ -70,6 +70,8 @@ final class HostModel: ObservableObject {
     @Published private(set) var devices: [PairedDevice] = []
     @Published private(set) var driverInstalled = false
     @Published private(set) var launchAtLogin = false
+    /// Also show Takomic in the Dock: a full menu bar hides status items behind the camera notch.
+    @Published private(set) var showInDock = UserDefaults.standard.bool(forKey: "showInDock")
     @Published private(set) var lastPaired: String?
     /// Frame of the steam loop in the menu bar mark (advances only while receiving).
     @Published private(set) var steamFrame = 0
@@ -120,6 +122,7 @@ final class HostModel: ObservableObject {
         driverInstalled = feed.isInstalled
         devices = store.devices
         launchAtLogin = SMAppService.mainApp.status == .enabled
+        if showInDock { NSApp.setActivationPolicy(.regular) }
         setUpLoginItemOnce()
         store.onChange = { [weak self] in DispatchQueue.main.async { self?.devices = self?.store.devices ?? [] } }
         let identity: HostIdentity
@@ -186,6 +189,13 @@ final class HostModel: ObservableObject {
             micUnused = unused
             if unused { Log.info("voice arrives but no app records from Takomic Microphone") }
         }
+    }
+
+    func setShowInDock(_ on: Bool) {
+        showInDock = on
+        UserDefaults.standard.set(on, forKey: "showInDock")
+        NSApp.setActivationPolicy(on ? .regular : .accessory)
+        if on { NSApp.activate(ignoringOtherApps: true) }
     }
 
     /// "Use as This Mac's Input": on makes Takomic Microphone the default input; off goes back
@@ -329,6 +339,8 @@ struct MenuContent: View {
         Divider()
         Toggle(L("ログイン時に起動", "Open at Login"), isOn: Binding(
             get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
+        Toggle(L("Dock に表示", "Show in Dock"), isOn: Binding(
+            get: { model.showInDock }, set: { model.setShowInDock($0) }))
         Button(L("ログを開く", "Open Log")) { NSWorkspace.shared.open(Paths.logFile) }
         Divider()
         Button(L("Takomic を終了", "Quit Takomic")) { NSApp.terminate(nil) }
@@ -446,6 +458,20 @@ struct StatusView: View {
             } footer: {
                 Text(L("使うアプリ（Zoom・Claude・QuickTime など）でマイクを「Takomic Microphone」にしてください。「PC の音を聞く」には設定は要りません。",
                        "Choose “Takomic Microphone” in the app you use (Zoom, Claude, QuickTime…). “Hear the PC” needs no setting."))
+            }
+            Section {
+                LabeledContent {
+                    Image(nsImage: MenuIcon.image(.idle)).renderingMode(.template).foregroundStyle(.primary)
+                } label: {
+                    Text(L("メニューバーの右上にあるこの印", "Look for this mark at the top right of the menu bar"))
+                }
+                Toggle(L("Dock にも表示", "Also Show in Dock"), isOn: Binding(
+                    get: { model.showInDock }, set: { model.setShowInDock($0) }))
+            } header: {
+                Text(L("メニューバー", "Menu Bar"))
+            } footer: {
+                Text(L("見つからないときは、メニューバーがいっぱいで、印がカメラの部分（ノッチ）の裏に隠れています。システム設定の「メニューバー」でほかのアイコンを減らすか、Dock に表示してください。",
+                       "Can't see it? The menu bar is full and macOS hides icons behind the camera notch. Turn off some icons in System Settings → Menu Bar, or show Takomic in the Dock."))
             }
             Section {
                 Toggle(L("ログイン時に起動", "Open at Login"), isOn: Binding(
