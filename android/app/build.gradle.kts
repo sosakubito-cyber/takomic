@@ -12,7 +12,11 @@ val ksPath: String? = System.getenv("TAKOMIC_KEYSTORE")
 
 android {
     namespace = "app.takomic"
-    compileSdk = 37
+    // Compose BOM 2026.12.00 (Compose 1.13) requires compileSdk 37.1 or later; 37.2 is the
+    // current stable minor platform. targetSdk stays 36 (see docs/android_app.md).
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = appId
