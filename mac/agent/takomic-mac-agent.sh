@@ -8,6 +8,7 @@
 #   notary-shape | notary-check -> mac/notary.py (field names only / notarytool history)
 #   notary-store -> save the key as notarytool profile takomic-notary
 #   devid-certs -> mac/devid_certs.py (Developer ID certificates via the App Store Connect API)
+#   devid-import -> mac/devid_csr.py import (keys made by `devid_csr.py csr` + downloaded .cer)
 #   notary-pull -> copy the API key item's notes from Bitwarden to the keychain (secret-pull)
 set -u
 export PATH=$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
@@ -53,10 +54,12 @@ run() {
       secrets-run takomic -- /opt/homebrew/bin/python3 notary.py store >> "$LOG" 2>&1 ;;
     devid-certs)
       secrets-run takomic -- "$REPO/.venv/bin/python" devid_certs.py >> "$LOG" 2>&1 ;;
+    devid-import)
+      "$REPO/.venv/bin/python" devid_csr.py import >> "$LOG" 2>&1 ;;
     notary-check)
       "$HOME/.local/bin/secrets-run" takomic -- /opt/homebrew/bin/python3 notary.py check >> "$LOG" 2>&1 ;;
     *)
-      echo "unknown job (allowed: dev | release | package | notary-shape | notary-pull | notary-check | notary-store | devid-certs)" >> "$LOG"; return 2 ;;
+      echo "unknown job (allowed: dev | release | package | notary-shape | notary-pull | notary-check | notary-store | devid-certs | devid-import)" >> "$LOG"; return 2 ;;
   esac
 }
 run
