@@ -6,8 +6,8 @@
 #                               run it through the agent: `remote.sh package`)
 #   UNSIGNED=1 mac/package.sh   unsigned build/Takomic-<version>-dev.pkg for local testing only
 #
-# Notarization uses the notarytool keychain profile $NOTARY_PROFILE (default: takomic-notary),
-# made once on the Mac with `xcrun notarytool store-credentials takomic-notary …`.
+# Notarization uses the team App Store Connect API key through secrets-run (profile "takomic",
+# see notary.py), or a notarytool keychain profile when NOTARY_PROFILE is set.
 set -euo pipefail
 cd "$(dirname "$0")"
 VERSION=$(cat VERSION)
@@ -57,7 +57,12 @@ productsign --sign "$INSTALLER_ID" --timestamp "$OUT/Takomic-unsigned.pkg" "$PKG
 rm -f "$OUT/Takomic-unsigned.pkg"
 pkgutil --check-signature "$PKG"
 
-xcrun notarytool submit "$PKG" --keychain-profile "${NOTARY_PROFILE:-takomic-notary}" --wait
+if [[ -n "${NOTARY_PROFILE:-}" ]]; then
+  xcrun notarytool submit "$PKG" --keychain-profile "$NOTARY_PROFILE" --wait
+else
+  # The team App Store Connect API key from the secrets-toolkit profile "takomic" (see notary.py).
+  "$HOME/.local/bin/secrets-run" takomic -- /opt/homebrew/bin/python3 notary.py submit "$PKG"
+fi
 xcrun stapler staple "$PKG"
 xcrun stapler validate "$PKG"
 spctl --assess --type install -vv "$PKG"

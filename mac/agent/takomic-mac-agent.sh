@@ -5,6 +5,7 @@
 #   dev        -> mac/build.sh --test --sign <Apple Development identity of team J8KL9H5KRL>
 #   release    -> mac/build.sh --release --test --sign "Developer ID Application: … (J8KL9H5KRL)"
 #   package    -> mac/package.sh (pkgbuild, productsign, notarize, staple)
+#   notary-shape | notary-check -> mac/notary.py (field names only / notarytool history)
 set -u
 export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 REPO="$HOME/Projects/takomic-mac"
@@ -40,8 +41,12 @@ run() {
       ./build.sh --release --test --sign "$id" >> "$LOG" 2>&1 ;;
     package)
       ./package.sh >> "$LOG" 2>&1 ;;
+    notary-shape)
+      "$HOME/.local/bin/secrets-run" takomic -- /opt/homebrew/bin/python3 notary.py shape >> "$LOG" 2>&1 ;;
+    notary-check)
+      "$HOME/.local/bin/secrets-run" takomic -- /opt/homebrew/bin/python3 notary.py check >> "$LOG" 2>&1 ;;
     *)
-      echo "unknown job (allowed: dev | release | package)" >> "$LOG"; return 2 ;;
+      echo "unknown job (allowed: dev | release | package | notary-shape | notary-check)" >> "$LOG"; return 2 ;;
   esac
 }
 run
