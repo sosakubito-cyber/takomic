@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>ja</string></array>
+  <key>CFBundleDisplayName</key><string>Takomic</string>
+  <key>CFBundleExecutable</key><string>Takomic</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleIdentifier</key><string>jp.shibehasu.takomic.mac</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleName</key><string>Takomic</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>__VERSION__</string>
+  <key>CFBundleVersion</key><string>__BUILD__</string>
+  <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
+  <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHumanReadableCopyright</key><string>Copyright 2026 Shibehasu Inc. Apache License 2.0.</string>
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>Takomic sends this Mac's sound to your phone when you turn on "Hear the PC" there.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Takomic receives your phone's microphone over your local network.</string>
+  <key>NSBonjourServices</key>
+  <array><string>_takomic._tcp</string></array>
+</dict>
+</plist>

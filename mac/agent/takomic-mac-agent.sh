@@ -1,0 +1,48 @@
+#!/bin/zsh
+# Runs inside the Mac's logged-in (GUI) session via a LaunchAgent, where the login keychain is
+# already unlocked, so code signing needs no password. Same pattern as ios/agent/.
+# It only accepts a fixed set of jobs written to the request file by mac/remote.sh:
+#   dev        -> mac/build.sh --test --sign <Apple Development identity of team J8KL9H5KRL>
+#   release    -> mac/build.sh --release --test --sign "Developer ID Application: … (J8KL9H5KRL)"
+#   package    -> mac/package.sh (pkgbuild, productsign, notarize, staple)
+set -u
+export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+REPO="$HOME/Projects/takomic-mac"
+Q="$HOME/Library/Application Support/TakomicMacBuild"
+REQ="$Q/request"
+LOG="$Q/job.log"
+DONE="$Q/done"
+TEAM=J8KL9H5KRL
+
+[[ -f "$REQ" ]] || exit 0
+job=$(head -n 1 "$REQ" | tr -d '\r')
+rm -f "$REQ" "$DONE"
+: > "$LOG"
+
+identity() { # identity <kind>: the SHA-1 of the first valid identity of that kind for our team
+  security find-identity -v -p codesigning | awk -v k="$1" -v t="($TEAM)" \
+    'index($0, k) && index($0, t) { print $2; exit }'
+}
+
+run() {
+  echo "== $(date '+%F %T') job: $job" >> "$LOG"
+  cd "$REPO/mac" || return 1
+  case "$job" in
+    dev)
+      id=$(identity "Apple Development:")
+      # Our team's development certificate is issued to a person, so match the team in OU instead.
+      [[ -n "$id" ]] || id=$(security find-identity -v -p codesigning | awk '/Apple Development: Yuki Ueda/ { print $2; exit }')
+      [[ -n "$id" ]] || { echo "no Apple Development identity" >> "$LOG"; return 3; }
+      ./build.sh --test --sign "$id" >> "$LOG" 2>&1 ;;
+    release)
+      id=$(identity "Developer ID Application:")
+      [[ -n "$id" ]] || { echo "no Developer ID Application identity for team $TEAM in the keychain" >> "$LOG"; return 3; }
+      ./build.sh --release --test --sign "$id" >> "$LOG" 2>&1 ;;
+    package)
+      ./package.sh >> "$LOG" 2>&1 ;;
+    *)
+      echo "unknown job (allowed: dev | release | package)" >> "$LOG"; return 2 ;;
+  esac
+}
+run
+echo $? > "$DONE"
