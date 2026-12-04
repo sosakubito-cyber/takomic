@@ -153,8 +153,8 @@ internal sealed class TrayApp : ApplicationContext
             {
                 AudioFlow.PingsOnly => (L.F("接続中（マイクの音は届いていません）：{0}", dev), StatusKind.Connected),
                 AudioFlow.Zeros => (L.F("接続中（無音が届いています）：{0}", dev), StatusKind.Connected),
-                AudioFlow.Audio => (L.F("受信中：{0}", dev), StatusKind.Receiving),
-                _ => (L.F("接続中：{0}", dev), StatusKind.Connected),
+                // Audio, or the first ~2 s before the first check (shown as receiving, as before 0.2.6)
+                _ => (L.F("受信中：{0}", dev), StatusKind.Receiving),
             };
         }
         else
@@ -166,17 +166,40 @@ internal sealed class TrayApp : ApplicationContext
         _tray.Text = ("Takomic — " + text)[..Math.Min(63, ("Takomic — " + text).Length)];
         if (kind == StatusKind.Receiving)
         {
-            if (!_steam.Enabled) _steam.Start(); // steam rises while the phone's sound arrives
+            if (!_steam.Enabled)
+            {
+                _steamFrame = 0;
+                _tray.Icon = _traySteam[_steamFrame++];
+                _steam.Start(); // steam rises while the phone's sound arrives
+#if DEBUG
+                Log.Info("tray: steam on");
+#endif
+            }
         }
         else if (_steam.Enabled || _tray.Icon != _trayIdle)
         {
             _steam.Stop();
             _tray.Icon = _trayIdle;
+#if DEBUG
+            Log.Info("tray: steam off");
+#endif
         }
         if (_main is { IsDisposed: false })
         {
             _main.SetStatus(kind, text, dev);
             _main.SetAudioSetup(_audio.CableMissing, _main.Visible && AudioDefaults.IsCableInputDefaultOutput());
+#if DEBUG
+            // Tests: TAKOMIC_SNAPSHOT_DIR saves the live window after each status change.
+            if (Environment.GetEnvironmentVariable("TAKOMIC_SNAPSHOT_DIR") is { Length: > 0 } dir && _main.Visible)
+            {
+                var file = Path.Combine(dir, $"live_{DateTime.Now:HHmmss}_{kind}_{(L.Japanese ? "ja" : "en")}.png");
+                _main.BeginInvoke(() =>
+                {
+                    using var shot = Previews.Capture(_main);
+                    shot.Save(file, System.Drawing.Imaging.ImageFormat.Png);
+                });
+            }
+#endif
         }
     }
 
@@ -196,7 +219,11 @@ internal sealed class TrayApp : ApplicationContext
             _main.Activated += (_, _) => UpdateStatus();
         }
         UpdateStatus();
-        if (!_main.Visible) _main.Show();
+        if (!_main.Visible)
+        {
+            _main.Show();
+            Log.Info("window shown");
+        }
         if (_main.WindowState == FormWindowState.Minimized) _main.WindowState = FormWindowState.Normal;
         if (qr) _main.RequestQr();
         _main.Activate();

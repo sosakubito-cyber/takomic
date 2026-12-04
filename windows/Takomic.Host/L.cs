@@ -50,7 +50,6 @@ internal static class L
         ["待機中（スマホからの接続を待っています）"] = "Waiting for a phone to connect",
         // main window (0.2.6)
         ["Takomic を開く"] = "Open Takomic",
-        ["接続中：{0}"] = "Connected: {0}",
         ["スマホを Windows のマイクにする"] = "Use your phone as a Windows microphone",
         ["スマホの Takomic アプリでたこ焼きをタップすると、声が届きはじめます。"] =
             "Tap the takoyaki in the Takomic app on your phone to start sending your voice.",

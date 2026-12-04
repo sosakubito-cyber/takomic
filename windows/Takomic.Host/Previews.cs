@@ -67,7 +67,7 @@ internal static class Previews
     /// The window's client area as the user sees it. (PrintWindow returns black for a window that
     /// is off screen, so the standard title bar is not in the picture.)
     /// </summary>
-    private static Bitmap Capture(Form form)
+    public static Bitmap Capture(Form form)
     {
         using var whole = new Bitmap(form.Width, form.Height, PixelFormat.Format24bppRgb);
         form.DrawToBitmap(whole, new Rectangle(Point.Empty, form.Size));

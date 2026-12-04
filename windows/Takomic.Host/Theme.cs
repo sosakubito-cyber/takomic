@@ -17,7 +17,9 @@ internal static class Theme
 
     private static readonly string[] MinchoFamilies = { "Yu Mincho", "游明朝", "MS Mincho", "Georgia" };
 
-    public static Font Heading(float size) => new(Pick(MinchoFamilies), size, FontStyle.Bold);
+    private static readonly Lazy<string> Mincho = new(() => Pick(MinchoFamilies));
+
+    public static Font Heading(float size) => new(Mincho.Value, size, FontStyle.Bold);
 
     public static Font Body(float size, FontStyle style = FontStyle.Regular) => new("Yu Gothic UI", size, style);
 

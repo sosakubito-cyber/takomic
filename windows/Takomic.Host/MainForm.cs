@@ -200,7 +200,12 @@ internal sealed class MainForm : Form
         _statusDetail.Visible = _statusDetail.Text.Length > 0;
         if (kind == StatusKind.Receiving)
         {
-            if (!_steam.Enabled) _steam.Start();
+            if (!_steam.Enabled)
+            {
+                _frame = 0;
+                _logo.Image = _logoSteam[_frame++];
+                _steam.Start();
+            }
         }
         else
         {
@@ -341,6 +346,14 @@ internal sealed class MainForm : Form
         });
     }
 
+    /// <summary>Removes a card's contents and frees them; the QR panel is kept for reuse.</summary>
+    private void ClearCard(Control card)
+    {
+        var old = card.Controls.Cast<Control>().Where(c => c != _pairPanel).ToList();
+        card.Controls.Clear();
+        old.ForEach(c => c.Dispose());
+    }
+
     private void RebuildPair()
     {
         var names = DeviceNames();
@@ -348,7 +361,7 @@ internal sealed class MainForm : Form
         var showQr = names.Count == 0 || _qrRequested;
         SuspendLayout();
         _pairCard.SuspendLayout();
-        _pairCard.Controls.Clear();
+        ClearCard(_pairCard);
         if (showQr)
         {
             _pairCard.Controls.Add(CardHeading(names.Count == 0 ? L.T("スマホをつなぐ") : L.T("もう一台つなぐ")));
@@ -391,7 +404,7 @@ internal sealed class MainForm : Form
     private void BuildSetup()
     {
         _setupCard.SuspendLayout();
-        _setupCard.Controls.Clear();
+        ClearCard(_setupCard);
         _setupCard.Controls.Add(CardHeading(L.T("使い方")));
         var buttons = ButtonRow();
         if (_cableMissing)
