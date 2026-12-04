@@ -52,8 +52,8 @@
     <string name="hear_pc">Hear the PC</string>
     <string name="hear_pc_note">Play what the PC is playing on this phone</string>
     <string name="hear_pc_playing">Playing the PC\'s sound on this phone</string>
-    <string name="test_tone">Test tone instead of the mic (debug)</string>
-    <string name="test_tone_note">For the emulator: sends a quiet 440 Hz tone</string>
+    <string name="test_tone">Test tone (debug)</string>
+    <string name="test_tone_note">Sends a quiet 440 Hz tone instead of the mic</string>
     <string name="mic_start">Start the microphone</string>
     <string name="mic_stop">Stop the microphone</string>
     <string name="mic_switch_label">Microphone</string>

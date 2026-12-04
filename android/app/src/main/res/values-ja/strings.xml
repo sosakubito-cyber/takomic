@@ -47,8 +47,8 @@
     <string name="hear_pc">PC の音を聞く</string>
     <string name="hear_pc_note">PC で鳴っている音をこのスマホで再生</string>
     <string name="hear_pc_playing">PC の音をこのスマホで再生中</string>
-    <string name="test_tone">マイクの代わりに試験音（デバッグ）</string>
-    <string name="test_tone_note">エミュレーター用：小さな 440 Hz の音を送ります</string>
+    <string name="test_tone">試験音（デバッグ）</string>
+    <string name="test_tone_note">マイクの代わりに小さな 440 Hz の音を送ります</string>
     <string name="mic_start">マイクを開始</string>
     <string name="mic_stop">マイクを停止</string>
     <string name="mic_switch_label">マイク</string>
@@ -76,7 +76,7 @@
     <string name="step2_title">QR コードを読む</string>
     <string name="step2_body">下のボタンから</string>
     <string name="step3_title">話す</string>
-    <string name="step3_body">たこ焼きを長押しして、PC で音声入力（Win + H）など</string>
+    <string name="step3_body">たこ焼きを長押し。PC で音声入力（Win + H）など</string>
     <string name="add_pc_button">PC を追加（QR コードを読む）</string>
 
     <string name="scan_title">QR コードを読み取る</string>

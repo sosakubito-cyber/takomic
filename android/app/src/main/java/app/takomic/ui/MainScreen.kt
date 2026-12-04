@@ -242,10 +242,12 @@ private fun PcCard(s: UiState, host: PairedHost, onForget: (PairedHost) -> Unit,
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Lock, null, tint = Tako.kinari.copy(alpha = 0.55f), modifier = Modifier.size(11.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.encrypted_direct), fontSize = 12.sp, color = Tako.kinari.copy(alpha = 0.55f), maxLines = 1)
+                    Text(stringResource(R.string.encrypted_direct), fontSize = 12.sp, color = Tako.kinari.copy(alpha = 0.55f),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 }
             }
             if (s.linkReady) {
+                Spacer(Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     Metric(stringResource(R.string.round_trip), s.rttMs)
                     Metric(stringResource(R.string.pc_buffer), s.bufferMs)
@@ -331,7 +333,8 @@ private fun ToggleRow(
         Icon(icon, null, tint = Tako.kin.copy(alpha = if (enabled) 1f else 0.5f), modifier = Modifier.width(26.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Tako.kinari.copy(alpha = if (enabled) 1f else 0.5f))
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = Tako.kinari.copy(alpha = if (enabled) 1f else 0.5f))
             Text(note, fontSize = 12.sp, maxLines = if (warn) 2 else 1, overflow = TextOverflow.Ellipsis,
                 color = if (warn) Tako.danger else Tako.kinari.copy(alpha = 0.55f))
         }
