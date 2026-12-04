@@ -14,6 +14,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <mach/mach_time.h>
 #include <os/lock.h>
+#include <os/log.h>
 #include <stdatomic.h>
 #include <string.h>
 
@@ -44,6 +45,7 @@ enum {
 // MARK: - State
 
 static AudioServerPlugInHostRef gHost = NULL;
+static os_log_t gLog;
 static _Atomic UInt32 gRefCount = 0;
 
 static Float64 gTicksPerFrame = 0; // host clock ticks per sample frame
@@ -222,6 +224,8 @@ static ULONG Release(void *inDriver) {
 static OSStatus Initialize(AudioServerPlugInDriverRef inDriver, AudioServerPlugInHostRef inHost) {
     if (inDriver != gDriverRef) return kAudioHardwareBadObjectError;
     gHost = inHost;
+    gLog = os_log_create("jp.shibehasu.takomic.audio", "driver");
+    os_log(gLog, "TakomicAudio initialized: Takomic Microphone (input) and Takomic Feed (hidden output)");
     mach_timebase_info_data_t tb;
     mach_timebase_info(&tb);
     Float64 ticksPerSecond = 1.0e9 * (Float64)tb.denom / (Float64)tb.numer;
@@ -280,6 +284,33 @@ static AudioObjectID StreamOf(AudioObjectID device) {
 
 static AudioObjectID DeviceOf(AudioObjectID stream) {
     return stream == kObjectID_MicStream ? kObjectID_Mic : kObjectID_Feed;
+}
+
+// True when an object of class `c` belongs in a list filtered by the qualifier, an optional array
+// of AudioClassIDs (AudioHardwareBase.h, kAudioObjectPropertyOwnedObjects).
+static Boolean Wanted(AudioClassID c, UInt32 qSize, const void *qData) {
+    UInt32 count = qData != NULL ? qSize / (UInt32)sizeof(AudioClassID) : 0;
+    if (count == 0) return true;
+    const AudioClassID *q = (const AudioClassID *)qData;
+    for (UInt32 i = 0; i < count; i++) {
+        if (q[i] == c || q[i] == kAudioObjectClassID) return true;
+    }
+    return false;
+}
+
+// kAudioObjectPropertyOwnedObjects of the plug-in (devices) or a device (its stream).
+static UInt32 OwnedObjects(AudioObjectID obj, AudioObjectPropertyScope scope, UInt32 qSize, const void *qData,
+                           AudioObjectID out[2]) {
+    UInt32 n = 0;
+    if (obj == kObjectID_PlugIn) {
+        if (Wanted(kAudioDeviceClassID, qSize, qData)) {
+            out[n++] = kObjectID_Mic;
+            out[n++] = kObjectID_Feed;
+        }
+    } else if (IsDevice(obj) && ScopeHasStream(obj, scope) && Wanted(kAudioStreamClassID, qSize, qData)) {
+        out[n++] = StreamOf(obj);
+    }
+    return n;
 }
 
 // Writes a CFString property (the caller of GetPropertyData releases it).
@@ -360,7 +391,9 @@ static Boolean DeviceHas(AudioObjectID device, const AudioObjectPropertyAddress 
     case kAudioDevicePropertySafetyOffset:
     case kAudioDevicePropertyPreferredChannelsForStereo:
     case kAudioDevicePropertyPreferredChannelLayout:
-        return ScopeHasStream(device, a->mScope) && a->mScope != kAudioObjectPropertyScopeGlobal;
+        // Like NullAudio: answered for both directions, whatever streams the device has.
+        (void)device;
+        return a->mScope == kAudioObjectPropertyScopeInput || a->mScope == kAudioObjectPropertyScopeOutput;
     }
     return false;
 }
@@ -419,9 +452,13 @@ static OSStatus IsPropertySettable(AudioServerPlugInDriverRef d, AudioObjectID o
 static OSStatus GetPropertyDataSize(AudioServerPlugInDriverRef d, AudioObjectID obj, pid_t pid,
                                     const AudioObjectPropertyAddress *a, UInt32 qSize, const void *qData,
                                     UInt32 *outSize) {
-    (void)qSize; (void)qData;
     if (d != gDriverRef || a == NULL || outSize == NULL) return kAudioHardwareIllegalOperationError;
     if (!HasProperty(d, obj, pid, a)) return kAudioHardwareUnknownPropertyError;
+    if (a->mSelector == kAudioObjectPropertyOwnedObjects) {
+        AudioObjectID ids[2];
+        *outSize = OwnedObjects(obj, a->mScope, qSize, qData, ids) * (UInt32)sizeof(AudioObjectID);
+        return 0;
+    }
     switch (a->mSelector) {
     case kAudioObjectPropertyBaseClass:
     case kAudioObjectPropertyClass:
@@ -437,7 +474,6 @@ static OSStatus GetPropertyDataSize(AudioServerPlugInDriverRef d, AudioObjectID 
     }
     if (obj == kObjectID_PlugIn) {
         switch (a->mSelector) {
-        case kAudioObjectPropertyOwnedObjects:
         case kAudioPlugInPropertyDeviceList:
             *outSize = 2 * sizeof(AudioObjectID);
             return 0;
@@ -454,7 +490,6 @@ static OSStatus GetPropertyDataSize(AudioServerPlugInDriverRef d, AudioObjectID 
         }
     } else if (IsDevice(obj)) {
         switch (a->mSelector) {
-        case kAudioObjectPropertyOwnedObjects:
         case kAudioDevicePropertyStreams:
             *outSize = ScopeHasStream(obj, a->mScope) ? sizeof(AudioObjectID) : 0;
             return 0;
@@ -487,9 +522,6 @@ static OSStatus GetPropertyDataSize(AudioServerPlugInDriverRef d, AudioObjectID 
         }
     } else if (IsStream(obj)) {
         switch (a->mSelector) {
-        case kAudioObjectPropertyOwnedObjects:
-            *outSize = 0;
-            return 0;
         case kAudioStreamPropertyVirtualFormat:
         case kAudioStreamPropertyPhysicalFormat:
             *outSize = sizeof(AudioStreamBasicDescription);
@@ -520,7 +552,11 @@ static OSStatus GetPlugInData(const AudioObjectPropertyAddress *a, UInt32 qSize,
         return PutID(kAudioObjectUnknown, inSize, outSize, out);
     case kAudioObjectPropertyManufacturer:
         return PutString(kManufacturer, inSize, outSize, out);
-    case kAudioObjectPropertyOwnedObjects:
+    case kAudioObjectPropertyOwnedObjects: {
+        AudioObjectID ids[2];
+        UInt32 n = OwnedObjects(kObjectID_PlugIn, a->mScope, qSize, qData, ids);
+        return PutIDs(ids, n, inSize, outSize, out);
+    }
     case kAudioPlugInPropertyDeviceList:
         return PutIDs(devices, 2, inSize, outSize, out);
     case kAudioPlugInPropertyBoxList:
@@ -542,8 +578,8 @@ static OSStatus GetPlugInData(const AudioObjectPropertyAddress *a, UInt32 qSize,
     return kAudioHardwareUnknownPropertyError;
 }
 
-static OSStatus GetDeviceData(AudioObjectID dev, const AudioObjectPropertyAddress *a, UInt32 inSize, UInt32 *outSize,
-                              void *out) {
+static OSStatus GetDeviceData(AudioObjectID dev, const AudioObjectPropertyAddress *a, UInt32 qSize, const void *qData,
+                              UInt32 inSize, UInt32 *outSize, void *out) {
     Boolean mic = dev == kObjectID_Mic;
     switch (a->mSelector) {
     case kAudioObjectPropertyBaseClass:
@@ -556,7 +592,11 @@ static OSStatus GetDeviceData(AudioObjectID dev, const AudioObjectPropertyAddres
         return PutString(mic ? kMicName : kFeedName, inSize, outSize, out);
     case kAudioObjectPropertyManufacturer:
         return PutString(kManufacturer, inSize, outSize, out);
-    case kAudioObjectPropertyOwnedObjects:
+    case kAudioObjectPropertyOwnedObjects: {
+        AudioObjectID ids[2];
+        UInt32 n = OwnedObjects(dev, a->mScope, qSize, qData, ids);
+        return PutIDs(ids, n, inSize, outSize, out);
+    }
     case kAudioDevicePropertyStreams:
         if (!ScopeHasStream(dev, a->mScope)) {
             *outSize = 0;
@@ -691,11 +731,17 @@ static OSStatus GetPropertyData(AudioServerPlugInDriverRef d, AudioObjectID obj,
                                 const AudioObjectPropertyAddress *a, UInt32 qSize, const void *qData, UInt32 inSize,
                                 UInt32 *outSize, void *out) {
     if (d != gDriverRef || a == NULL || outSize == NULL || out == NULL) return kAudioHardwareIllegalOperationError;
-    if (!HasProperty(d, obj, pid, a)) return kAudioHardwareUnknownPropertyError;
-    if (obj == kObjectID_PlugIn) return GetPlugInData(a, qSize, qData, inSize, outSize, out);
-    if (IsDevice(obj)) return GetDeviceData(obj, a, inSize, outSize, out);
-    if (IsStream(obj)) return GetStreamData(obj, a, inSize, outSize, out);
-    return kAudioHardwareBadObjectError;
+    OSStatus st = kAudioHardwareUnknownPropertyError;
+    if (!HasProperty(d, obj, pid, a)) {
+        // Not an error by itself, but the HAL gives up on a device when an essential one is missing.
+    } else if (obj == kObjectID_PlugIn) st = GetPlugInData(a, qSize, qData, inSize, outSize, out);
+    else if (IsDevice(obj)) st = GetDeviceData(obj, a, qSize, qData, inSize, outSize, out);
+    else if (IsStream(obj)) st = GetStreamData(obj, a, inSize, outSize, out);
+    if (st != 0 && gLog != NULL) {
+        os_log_error(gLog, "GetPropertyData object %u selector %{public}.4s scope %{public}.4s failed: %d", obj,
+                     (const char *)&a->mSelector, (const char *)&a->mScope, (int)st);
+    }
+    return st;
 }
 
 // MARK: - SetPropertyData

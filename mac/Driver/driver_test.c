@@ -140,6 +140,29 @@ int main(int argc, char **argv) {
               GetU32(feed, kAudioDevicePropertyClockDomain, kAudioObjectPropertyScopeGlobal),
           "one clock domain");
 
+    // The HAL asks both directions on every device; a missing answer makes it drop the device.
+    CHECK(GetU32(mic, kAudioDevicePropertyLatency, kAudioObjectPropertyScopeOutput) == 0, "mic answers output latency");
+    CHECK(GetU32(feed, kAudioDevicePropertyLatency, kAudioObjectPropertyScopeInput) == 0, "feed answers input latency");
+    CHECK(GetU32(feed, kAudioDevicePropertySafetyOffset, kAudioObjectPropertyScopeInput) == 0,
+          "feed answers input safety offset");
+
+    // Owned objects honour a class qualifier (AudioHardwareBase.h).
+    {
+        AudioObjectPropertyAddress o = {kAudioObjectPropertyOwnedObjects, kAudioObjectPropertyScopeGlobal,
+                                        kAudioObjectPropertyElementMain};
+        AudioClassID box = kAudioBoxClassID, dev = kAudioDeviceClassID;
+        AudioObjectID ids[4];
+        UInt32 sz = sizeof(ids);
+        (*drv)->GetPropertyData(drv, kAudioObjectPlugInObject, 0, &o, sizeof(box), &box, sz, &sz, ids);
+        CHECK(sz == 0, "no boxes owned");
+        sz = sizeof(ids);
+        (*drv)->GetPropertyData(drv, kAudioObjectPlugInObject, 0, &o, sizeof(dev), &dev, sz, &sz, ids);
+        CHECK(sz == 2 * sizeof(AudioObjectID), "2 devices owned");
+        UInt32 dsz = 0;
+        (*drv)->GetPropertyDataSize(drv, kAudioObjectPlugInObject, 0, &o, sizeof(box), &box, &dsz);
+        CHECK(dsz == 0, "size with box qualifier is 0");
+    }
+
     AudioObjectID streams[4];
     CHECK(Count(mic, kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput, streams) == 1 && streams[0] == 3,
           "mic has 1 input stream");

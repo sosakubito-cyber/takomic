@@ -6,7 +6,7 @@ import SwiftUI
 /// The QR code a phone scans to pair (docs/protocol.md §3.1). Valid for 5 minutes, once.
 struct PairView: View {
     @EnvironmentObject var model: HostModel
-    @Environment(\.dismiss) private var dismiss
+    var close: () -> Void = {}
     @State private var token: String?
     @State private var qr: NSImage?
     @State private var expires = Date()
@@ -21,7 +21,7 @@ struct PairView: View {
                 Text(L("録音するアプリで「Takomic Microphone」を選んでください。",
                        "Choose “Takomic Microphone” in the app you record with."))
                     .foregroundStyle(.secondary).multilineTextAlignment(.center)
-                Button(L("閉じる", "Close")) { dismiss() }.keyboardShortcut(.defaultAction)
+                Button(L("閉じる", "Close")) { close() }.keyboardShortcut(.defaultAction)
             } else {
                 Text(L("iPhone の Takomic でこの QR コードを読み取ってください",
                        "Scan this QR code with Takomic on your phone"))

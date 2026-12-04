@@ -13,18 +13,26 @@ struct TakomicApp: App {
         } label: {
             Image(systemName: model.menuSymbol)
         }
-        Window(L("スマホをつなぐ", "Connect a phone"), id: "pair") {
-            PairView().environmentObject(model)
-        }
-        .windowResizability(.contentSize)
-        Window(L("つないだスマホ", "Paired phones"), id: "devices") {
-            DevicesView().environmentObject(model)
-        }
-        .windowResizability(.contentSize)
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var launchedAtLogin = false
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Started by the system at login (no window then), or by the person (show one).
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        launchedAtLogin = event?.eventID == AEEventID(kAEOpenApplication) &&
+            event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
+    }
+
+    /// Opening Takomic again (Finder, Launchpad, Spotlight) while it runs: show a window, since a
+    /// menu bar item alone is easy to miss (and can hide behind the notch).
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        WindowManager.shared.showHome()
+        return false
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // One Takomic per user: a second copy hands over to the first and quits.
         let me = NSRunningApplication.current
@@ -34,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
-        HostModel.shared.start()
+        HostModel.shared.start(showWindow: !launchedAtLogin)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -82,7 +90,7 @@ final class HostModel: ObservableObject {
         }
     }
 
-    func start() {
+    func start(showWindow: Bool) {
         Log.info("Takomic for Mac \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "?") starting")
         driverInstalled = feed.isInstalled
         devices = store.devices
@@ -117,6 +125,7 @@ final class HostModel: ObservableObject {
                 guard let self else { return }
                 self.started = ok
                 if !ok { self.startError = L("待ち受けのポートが開けません", "no port to listen on") }
+                if showWindow { WindowManager.shared.showHome() }
                 #if DEBUG
                 if ok { self.writeDebugPairURI() }
                 #endif
@@ -187,7 +196,6 @@ final class HostModel: ObservableObject {
 
 struct MenuContent: View {
     @EnvironmentObject var model: HostModel
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Text(model.statusText)
@@ -195,9 +203,10 @@ struct MenuContent: View {
             Text(L("スマホで Mac の音を再生中", "Playing this Mac's sound on the phone"))
         }
         Divider()
-        Button(L("スマホをつなぐ…", "Connect a phone…")) { show("pair") }
+        Button(L("Takomic を開く…", "Open Takomic…")) { WindowManager.shared.show(.status) }
+        Button(L("スマホをつなぐ…", "Connect a phone…")) { WindowManager.shared.show(.pair) }
             .disabled(!model.started)
-        Button(L("つないだスマホ…", "Paired phones…")) { show("devices") }
+        Button(L("つないだスマホ…", "Paired phones…")) { WindowManager.shared.show(.devices) }
         Divider()
         Toggle(L("ログイン時に起動", "Open at login"), isOn: Binding(
             get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
@@ -206,9 +215,89 @@ struct MenuContent: View {
         Button(L("Takomic を終了", "Quit Takomic")) { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
+}
 
-    private func show(_ id: String) {
-        openWindow(id: id)
+/// The app's windows, made with AppKit so that they can be opened from anywhere (the menu, a
+/// reopen event, the first launch), not only from inside SwiftUI views.
+final class WindowManager: NSObject, NSWindowDelegate {
+    enum Kind: String { case status, pair, devices }
+    static let shared = WindowManager()
+    private var windows: [Kind: NSWindow] = [:]
+
+    /// The pairing QR code until a phone is paired, then the status window.
+    func showHome() {
+        show(HostModel.shared.devices.isEmpty ? .pair : .status)
+    }
+
+    func show(_ kind: Kind) {
         NSApp.activate(ignoringOtherApps: true)
+        if let w = windows[kind] {
+            w.makeKeyAndOrderFront(nil)
+            return
+        }
+        let model = HostModel.shared
+        let view: AnyView
+        let title: String
+        switch kind {
+        case .status:
+            title = "Takomic"
+            view = AnyView(StatusView().environmentObject(model))
+        case .pair:
+            title = L("スマホをつなぐ", "Connect a phone")
+            view = AnyView(PairView(close: { [weak self] in self?.windows[.pair]?.close() }).environmentObject(model))
+        case .devices:
+            title = L("つないだスマホ", "Paired phones")
+            view = AnyView(DevicesView().environmentObject(model))
+        }
+        let w = NSWindow(contentViewController: NSHostingController(rootView: view))
+        w.title = title
+        w.styleMask = [.titled, .closable, .miniaturizable]
+        w.isReleasedWhenClosed = false
+        w.delegate = self
+        w.center()
+        windows[kind] = w
+        w.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let w = notification.object as? NSWindow else { return }
+        for (k, v) in windows where v === w {
+            windows.removeValue(forKey: k)
+            // Dropping the hosting controller ends the views, so the QR code's token is cancelled.
+            DispatchQueue.main.async { w.contentViewController = nil }
+        }
+    }
+}
+
+/// What Takomic is doing, with the same actions as the menu bar item.
+struct StatusView: View {
+    @EnvironmentObject var model: HostModel
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72)
+            Text("Takomic").font(.title2.bold())
+            Label(model.statusText, systemImage: model.menuSymbol).font(.headline)
+            if model.listening {
+                Text(L("スマホで Mac の音を再生中", "Playing this Mac's sound on the phone")).foregroundStyle(.secondary)
+            }
+            if model.driverInstalled {
+                Text(L("録音するアプリでは、入力に「Takomic Microphone」を選んでください。",
+                       "In the app you record with, choose “Takomic Microphone” as the input."))
+                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            HStack {
+                Button(L("スマホをつなぐ…", "Connect a phone…")) { WindowManager.shared.show(.pair) }
+                    .disabled(!model.started)
+                Button(L("つないだスマホ…", "Paired phones…")) { WindowManager.shared.show(.devices) }
+            }
+            Toggle(L("ログイン時に起動", "Open at login"), isOn: Binding(
+                get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
+            Text(L("この窓を閉じても Takomic は動き続けます。画面上部のメニューバーにあるマイクの印からも操作できます。",
+                   "Takomic keeps running when you close this window. You can also use the mic icon in the menu bar."))
+                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }
+        .padding(24)
+        .frame(width: 380)
     }
 }
