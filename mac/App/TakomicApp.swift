@@ -188,6 +188,20 @@ final class HostModel: ObservableObject {
         }
     }
 
+    /// "Use as This Mac's Input": on makes Takomic Microphone the default input; off goes back
+    /// to the input chosen before (or opens Sound settings when that is unknown).
+    var macInputBinding: Binding<Bool> {
+        Binding(get: { self.defaultIsTakomic }, set: { on in
+            if on {
+                self.useTakomicAsInput()
+            } else if self.previousInputName != nil {
+                self.restorePreviousInput()
+            } else if let url = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension") {
+                NSWorkspace.shared.open(url)
+            }
+        })
+    }
+
     /// Makes Takomic Microphone the Mac's input for apps that follow the system setting.
     func useTakomicAsInput() {
         let mic = InputDevice.micID
@@ -296,20 +310,26 @@ struct MenuContent: View {
     var body: some View {
         Text(model.statusText)
         if model.micUnused {
-            Text(L("⚠️ 声は届いていますが、使っているアプリがありません", "⚠️ Your voice arrives, but no app is using it"))
+            Label(L("使っているアプリがありません", "No app is using Takomic Microphone"),
+                  systemImage: "exclamationmark.triangle")
         }
         if model.listening {
             Text(L("スマホで Mac の音を再生中", "Playing this Mac's sound on the phone"))
         }
         Divider()
-        Button(L("Takomic を開く…", "Open Takomic…")) { WindowManager.shared.show(.status) }
-        Button(L("スマホをつなぐ…", "Connect a phone…")) { WindowManager.shared.show(.pair) }
-            .disabled(!model.started)
-        Button(L("つないだスマホ…", "Paired phones…")) { WindowManager.shared.show(.devices) }
+        Section(L("マイク", "Microphone")) {
+            Text(L("使うアプリでマイクを「Takomic Microphone」に", "Choose “Takomic Microphone” in your app"))
+            Toggle(L("Mac の入力にする", "Use as This Mac's Input"), isOn: model.macInputBinding)
+                .disabled(!model.driverInstalled)
+        }
         Divider()
-        Toggle(L("ログイン時に起動", "Open at login"), isOn: Binding(
+        Button(L("スマホをつなぐ…", "Connect a Phone…")) { WindowManager.shared.show(.pair) }
+            .disabled(!model.started)
+        Button(L("つないだスマホ…", "Paired Phones…")) { WindowManager.shared.show(.devices) }
+        Divider()
+        Toggle(L("ログイン時に起動", "Open at Login"), isOn: Binding(
             get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
-        Button(L("ログを開く", "Open log")) { NSWorkspace.shared.open(Paths.logFile) }
+        Button(L("ログを開く", "Open Log")) { NSWorkspace.shared.open(Paths.logFile) }
         Divider()
         Button(L("Takomic を終了", "Quit Takomic")) { NSApp.terminate(nil) }
             .keyboardShortcut("q")
@@ -402,70 +422,43 @@ final class WindowManager: NSObject, NSWindowDelegate {
     }
 }
 
-/// How to get the phone's voice into an app on the Mac, and that "Hear the PC" needs nothing.
-struct MicGuide: View {
-    @EnvironmentObject var model: HostModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if model.micUnused {
-                Label(L("声は届いていますが、使っているアプリがありません。", "Your voice arrives, but no app is using it."),
-                      systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange).font(.callout.bold())
-            }
-            Text(L("使うアプリ（Zoom・Claude・QuickTime など）の設定で、マイクを「Takomic Microphone」にしてください。",
-                   "In the app you use (Zoom, Claude, QuickTime…), set the microphone to “Takomic Microphone”."))
-                .font(.callout).fixedSize(horizontal: false, vertical: true)
-            if model.defaultIsTakomic {
-                Label(L("この Mac の入力も Takomic Microphone です", "This Mac's input is Takomic Microphone"),
-                      systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.footnote)
-                if let prev = model.previousInputName {
-                    Button(L("Mac の入力を「\(prev)」に戻す", "Set the Mac's input back to “\(prev)”")) {
-                        model.restorePreviousInput()
-                    }
-                }
-            } else {
-                Button(L("この Mac の入力を Takomic Microphone にする", "Make Takomic Microphone this Mac's input")) {
-                    model.useTakomicAsInput()
-                }
-                Text(L("マイクを選べないアプリは、Mac の入力（システム設定 → サウンド → 入力）を使います。このボタンはそれを切り替えます。",
-                       "Apps without a microphone choice use the Mac's input (System Settings → Sound → Input). This button switches it."))
-                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            Divider()
-            Text(L("「PC の音を聞く」は、Mac の出力（スピーカー）をそのままにしてください。Mac で鳴っている音を Takomic がそのまま iPhone に送ります。",
-                   "For “Hear the PC”, leave the Mac's output (speakers) as it is. Takomic sends what the Mac plays to your phone."))
-                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 /// What Takomic is doing, with the same actions as the menu bar item.
 struct StatusView: View {
     @EnvironmentObject var model: HostModel
 
     var body: some View {
-        VStack(spacing: 14) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72)
-            Text("Takomic").font(.title2.bold())
-            Label(model.statusText, systemImage: model.menuSymbol).font(.headline)
-            if model.listening {
-                Text(L("スマホで Mac の音を再生中", "Playing this Mac's sound on the phone")).foregroundStyle(.secondary)
+        Form {
+            Section {
+                LabeledContent(L("状態", "Status"), value: model.statusText)
+                if model.micUnused {
+                    Label(L("使っているアプリがありません", "No app is using Takomic Microphone"),
+                          systemImage: "exclamationmark.triangle")
+                }
+                if model.listening {
+                    LabeledContent(L("PC の音", "Mac sound"), value: L("スマホで再生中", "Playing on the phone"))
+                }
             }
-            if model.driverInstalled { MicGuide() }
-            HStack {
-                Button(L("スマホをつなぐ…", "Connect a phone…")) { WindowManager.shared.show(.pair) }
-                    .disabled(!model.started)
-                Button(L("つないだスマホ…", "Paired phones…")) { WindowManager.shared.show(.devices) }
+            Section {
+                Toggle(L("Mac の入力にする", "Use as This Mac's Input"), isOn: model.macInputBinding)
+                    .disabled(!model.driverInstalled)
+            } header: {
+                Text(L("マイク", "Microphone"))
+            } footer: {
+                Text(L("使うアプリ（Zoom・Claude・QuickTime など）でマイクを「Takomic Microphone」にしてください。「PC の音を聞く」には設定は要りません。",
+                       "Choose “Takomic Microphone” in the app you use (Zoom, Claude, QuickTime…). “Hear the PC” needs no setting."))
             }
-            Toggle(L("ログイン時に起動", "Open at login"), isOn: Binding(
-                get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
-            Text(L("この窓を閉じても Takomic は動き続けます。画面上部のメニューバーにあるたこ焼きの印からも操作できます。",
-                   "Takomic keeps running when you close this window. You can also use the takoyaki mark in the menu bar."))
-                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Section {
+                Toggle(L("ログイン時に起動", "Open at Login"), isOn: Binding(
+                    get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
+                HStack {
+                    Button(L("スマホをつなぐ…", "Connect a Phone…")) { WindowManager.shared.show(.pair) }
+                        .disabled(!model.started)
+                    Button(L("つないだスマホ…", "Paired Phones…")) { WindowManager.shared.show(.devices) }
+                }
+            }
         }
-        .padding(24)
-        .frame(width: 380)
+        .formStyle(.grouped)
+        .frame(width: 420)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

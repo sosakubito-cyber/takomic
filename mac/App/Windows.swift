@@ -18,7 +18,9 @@ struct PairView: View {
             if let name = model.lastPaired {
                 Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundStyle(.green)
                 Text(L("\(name) とつながりました", "\(name) is connected")).font(.title3)
-                MicGuide()
+                Text(L("使うアプリでマイクを「Takomic Microphone」にしてください。",
+                       "Choose “Takomic Microphone” as the microphone in the app you use."))
+                    .foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Button(L("閉じる", "Close")) { close() }.keyboardShortcut(.defaultAction)
             } else {
                 Text(L("iPhone の Takomic でこの QR コードを読み取ってください",

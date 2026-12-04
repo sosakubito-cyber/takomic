@@ -12,7 +12,7 @@ enum Previews {
              AnyView(PairView().environmentObject(model))),
             ("2_status_unused", { model.setPreview(device: "iPhone", micUnused: true, defaultIsTakomic: false, previous: nil, paired: nil) },
              AnyView(StatusView().environmentObject(model))),
-            ("3_status_default", { model.setPreview(device: "iPhone", micUnused: false, defaultIsTakomic: true, previous: "MacBook Air のマイク", paired: nil) },
+            ("3_status_default", { model.setPreview(device: "iPhone", micUnused: false, defaultIsTakomic: true, previous: "MacBook Air Microphone", paired: nil) },
              AnyView(StatusView().environmentObject(model))),
         ]
         var notes: [String] = []
