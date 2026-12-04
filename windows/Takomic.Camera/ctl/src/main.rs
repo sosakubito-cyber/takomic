@@ -34,6 +34,19 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let code = match args.first().map(String::as_str) {
         Some("stop") => stop(),
+        Some("list") => {
+            unsafe {
+                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+                let _ = MFStartup(MF_VERSION, MFSTARTUP_FULL);
+            }
+            match selftest::list(args.get(1).map(String::as_str)) {
+                Ok(()) => 0,
+                Err(e) => {
+                    eprintln!("list failed: {e} ({:?})", e.code());
+                    1
+                }
+            }
+        }
         Some("selftest") => {
             let dll = args.get(1).map(String::as_str).unwrap_or("takomic_camera_source.dll");
             let out = args.get(2).map(String::as_str).unwrap_or(".");
@@ -54,7 +67,7 @@ fn main() {
             run(Some(Duration::from_secs(secs)))
         }
         Some("-h") | Some("--help") => {
-            println!("usage: takomic-camera [--seconds N | stop | selftest <dll> <out-dir>]");
+            println!("usage: takomic-camera [--seconds N | stop | list [out-dir] | selftest <dll> <out-dir>]");
             0
         }
         _ => run(None),

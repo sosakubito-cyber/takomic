@@ -2,6 +2,7 @@
 //! and we answer with an `MEMediaSample` event carrying one frame.
 
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{E_POINTER, ERROR_SET_NOT_FOUND, S_OK};
 use windows::Win32::Media::KernelStreaming::{
@@ -24,6 +25,10 @@ struct StreamState {
     state: MF_STREAM_STATE,
     format: Format,
     frames: u64,
+    /// When the next frame is due. A live source must pace itself: Frame
+    /// Server asks again as soon as it gets a sample, so answering at once
+    /// floods every client with hundreds of frames per second.
+    next_due: Option<Instant>,
     painter: Painter,
 }
 unsafe impl Send for StreamState {}
@@ -99,6 +104,7 @@ impl MediaStream {
                 state: MF_STREAM_STATE_STOPPED,
                 format: Format::Nv12,
                 frames: 0,
+                next_due: None,
                 painter: Painter::new(),
             }),
         }))
@@ -141,6 +147,7 @@ impl MediaStream {
             s.allocator_ready = true;
         }
         s.state = MF_STREAM_STATE_RUNNING;
+        s.next_due = None;
         log::write(&format!(
             "MediaStream::start format {:?} allocator {}",
             s.format,
@@ -267,7 +274,25 @@ impl IMFMediaStream_Impl for MediaStream_Impl {
     }
 
     fn RequestSample(&self, token: Option<&IUnknown>) -> windows_core::Result<()> {
+        let period = Duration::from_nanos(1_000_000_000 / FPS as u64);
+        let wait = self
+            .inner
+            .lock()
+            .unwrap()
+            .next_due
+            .map(|due| due.saturating_duration_since(Instant::now()));
+        if let Some(w) = wait {
+            if !w.is_zero() && w <= period {
+                std::thread::sleep(w);
+            }
+        }
         let mut s = self.inner.lock().unwrap();
+        let now = Instant::now();
+        s.next_due = Some(match s.next_due {
+            // Keep a steady cadence; if we fell behind, restart from now.
+            Some(due) if now.saturating_duration_since(due) < period => due + period,
+            _ => now + period,
+        });
         let queue = s.queue.clone().ok_or(windows_core::Error::from(MF_E_SHUTDOWN))?;
         let sample = new_sample(&mut s).inspect_err(|e| {
             log::write(&format!("RequestSample: no sample {e:?}"));

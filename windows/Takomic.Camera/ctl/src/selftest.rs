@@ -142,3 +142,88 @@ fn write_bmp(path: &Path, rgb: &[u8]) -> std::io::Result<()> {
     }
     std::fs::write(path, f)
 }
+
+/// `takomic-camera list [grab-out-dir]`: lists the video capture devices that
+/// Media Foundation apps see. With an output folder, opens "Takomic Camera"
+/// like an app would (through Frame Server) and saves one frame as a BMP.
+pub fn list(out: Option<&str>) -> windows_core::Result<()> {
+    unsafe {
+        let mut attrs: Option<IMFAttributes> = None;
+        MFCreateAttributes(&mut attrs, 1)?;
+        let attrs = attrs.unwrap();
+        attrs.SetGUID(&MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID)?;
+        let mut list: *mut Option<IMFActivate> = core::ptr::null_mut();
+        let mut count = 0u32;
+        MFEnumDeviceSources(&attrs, &mut list, &mut count)?;
+        let devices = std::slice::from_raw_parts(list, count as usize);
+        println!("{count} video capture device(s)");
+        let mut target = None;
+        for (i, d) in devices.iter().enumerate() {
+            let d = d.as_ref().unwrap();
+            let name = get_string(d, &MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME);
+            let link = get_string(d, &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK);
+            println!("  [{i}] {name}  {link}");
+            if name.starts_with("Takomic Camera") {
+                target = Some(d.clone());
+            }
+        }
+        if let (Some(out), Some(dev)) = (out, target) {
+            grab(&dev, out)?;
+        }
+    }
+    Ok(())
+}
+
+unsafe fn get_string(a: &IMFActivate, key: &GUID) -> String {
+    let mut p = windows_core::PWSTR::null();
+    let mut len = 0u32;
+    if a.GetAllocatedString(key, &mut p, &mut len).is_ok() {
+        let s = p.to_string().unwrap_or_default();
+        windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as *const _));
+        s
+    } else {
+        String::new()
+    }
+}
+
+unsafe fn grab(dev: &IMFActivate, out: &str) -> windows_core::Result<()> {
+    let source: IMFMediaSource = dev.ActivateObject()?;
+    let reader = MFCreateSourceReaderFromMediaSource(&source, None)?;
+    const FIRST_VIDEO: u32 = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
+    // Pick the RGB32 native type so the frame can be saved as is.
+    let mut i = 0;
+    while let Ok(t) = reader.GetNativeMediaType(FIRST_VIDEO, i) {
+        if t.GetGUID(&MF_MT_SUBTYPE)? == MFVideoFormat_RGB32 {
+            reader.SetCurrentMediaType(FIRST_VIDEO, None, &t)?;
+            break;
+        }
+        i += 1;
+    }
+    let mut frames = 0;
+    let started = std::time::Instant::now();
+    let mut last: Option<IMFSample> = None;
+    while frames < 60 {
+        let mut flags = 0u32;
+        let mut sample: Option<IMFSample> = None;
+        reader.ReadSample(FIRST_VIDEO, 0, None, Some(&mut flags), None, Some(&mut sample))?;
+        if let Some(s) = sample {
+            frames += 1;
+            last = Some(s);
+        }
+    }
+    let secs = started.elapsed().as_secs_f64();
+    println!("read {frames} frames through Frame Server in {secs:.2} s ({:.1} fps)", frames as f64 / secs);
+    if let Some(s) = last {
+        let buf = s.ConvertToContiguousBuffer()?;
+        let mut p = core::ptr::null_mut();
+        let mut len = 0u32;
+        buf.Lock(&mut p, None, Some(&mut len))?;
+        let data = std::slice::from_raw_parts(p, len as usize).to_vec();
+        buf.Unlock()?;
+        let path = Path::new(out).join("frameserver_rgb32.bmp");
+        write_bmp(&path, &bgrx_to_rgb(&data)).expect("write bmp");
+        println!("saved {} ({len} bytes)", path.display());
+    }
+    source.Shutdown()?;
+    Ok(())
+}
