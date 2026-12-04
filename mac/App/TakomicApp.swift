@@ -11,7 +11,7 @@ struct TakomicApp: App {
         MenuBarExtra {
             MenuContent().environmentObject(model)
         } label: {
-            Image(systemName: model.menuSymbol)
+            Image(nsImage: MenuIcon.image(model.menuState))
         }
     }
 }
@@ -68,6 +68,12 @@ final class HostModel: ObservableObject {
     let store = PairingStore()
     private let feed = AudioFeed()
     private let tap = SystemAudioTap()
+
+    var menuState: MenuIcon.State {
+        if !driverInstalled || startError != nil { return .problem }
+        if activeDevice != nil && flow != .pingsOnly && flow != .zeros { return .receiving }
+        return .idle
+    }
 
     var menuSymbol: String {
         if !driverInstalled || startError != nil { return "mic.slash" }
