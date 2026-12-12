@@ -1,6 +1,6 @@
 """Simulate the iPhone page: stream a 440 Hz tone for N seconds, then report status.
 
-Usage: python tests/fake_iphone.py [ws_url] [seconds] [sample_rate]
+Usage: python legacy/fake_iphone.py [ws_url] [seconds] [sample_rate]
 """
 
 import asyncio
@@ -11,6 +11,11 @@ import urllib.request
 
 import numpy as np
 import websockets
+
+
+def status(url: str) -> str:
+    with urllib.request.urlopen(url) as response:
+        return response.read().decode()
 
 
 async def main(url: str, seconds: float, rate: int) -> None:
@@ -32,7 +37,7 @@ async def main(url: str, seconds: float, rate: int) -> None:
         await ws.send(json.dumps({"type": "ping", "t": 1}))
         print("pong:", await ws.recv())
         status_url = url.replace("ws://", "http://").replace("wss://", "https://").rsplit("/ws", 1)[0] + "/status"
-        print("status:", urllib.request.urlopen(status_url).read().decode())
+        print("status:", await asyncio.to_thread(status, status_url))
 
 
 if __name__ == "__main__":

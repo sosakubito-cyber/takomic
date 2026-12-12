@@ -101,7 +101,7 @@ iPhone Safari ──(Tailscale の HTTPS / WebSocket, 16bit PCM)──▶ server
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install websockets
-.\.venv\Scripts\python.exe tests\fake_iphone.py wss://<この PC>.<tailnet>.ts.net:14443/ws 5
+.\.venv\Scripts\python.exe legacy\fake_iphone.py wss://<この PC>.<tailnet>.ts.net:14443/ws 5
 ```
 
 iPhone の代わりに 440 Hz の小さな音を送り、PC 側のバッファと音切れの回数（`underruns`）を表示します。

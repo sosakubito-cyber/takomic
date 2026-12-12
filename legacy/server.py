@@ -25,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import threading
+from contextlib import suppress
 from pathlib import Path
 
 import numpy as np
@@ -48,10 +49,8 @@ def setup_logging() -> None:
     fh.setFormatter(fmt)
     log.addHandler(fh)
     if sys.stdout is not None:  # pythonw.exe has no console
-        try:
+        with suppress(AttributeError, OSError, ValueError):
             sys.stdout.reconfigure(encoding="utf-8")
-        except Exception:
-            pass
         sh = logging.StreamHandler(sys.stdout)
         sh.setFormatter(fmt)
         log.addHandler(sh)
@@ -127,7 +126,7 @@ class RingBuffer:
 def resample(x: np.ndarray, src: int, dst: int) -> np.ndarray:
     if src == dst or len(x) == 0:
         return x
-    n_out = int(round(len(x) * dst / src))
+    n_out = round(len(x) * dst / src)
     t = np.linspace(0, len(x) - 1, n_out, dtype=np.float64)
     return np.interp(t, np.arange(len(x)), x).astype(np.float32)
 
@@ -161,10 +160,8 @@ class Audio:
                 return
             if self.stream is not None:
                 log.warning("audio stream stopped; reopening")
-                try:
+                with suppress(sd.PortAudioError):
                     self.stream.close()
-                except Exception:
-                    pass
                 self.stream = None
                 sd._terminate()  # rescan devices
                 sd._initialize()
@@ -183,7 +180,7 @@ class Audio:
                              else sd.query_devices(device)["name"])
                 self._warned = False
                 log.info("audio output -> %s", self.name)
-            except Exception as e:  # device busy, driver restarting, ...
+            except (sd.PortAudioError, OSError, ValueError, RuntimeError) as e:  # device busy, driver restarting, ...
                 log.error("could not open audio output: %s", e)
                 self.stream = None
 
@@ -195,8 +192,8 @@ class Audio:
             ring.read(mono)
             outdata[:] = mono[:, None]
 
-        kwargs = dict(samplerate=OUT_RATE, channels=1, dtype="float32",
-                      callback=callback, latency="low", device=device)
+        kwargs = {"samplerate": OUT_RATE, "channels": 1, "dtype": "float32",
+                  "callback": callback, "latency": "low", "device": device}
         if device is not None:
             api = sd.query_hostapis(sd.query_devices(device)["hostapi"])["name"]
             if "WASAPI" in api:
@@ -281,7 +278,7 @@ class Serve:
 
     def info(self) -> tuple[str, str] | None:
         out = subprocess.run([self.ts, "status", "--json"], capture_output=True, text=True,
-                             timeout=10, creationflags=NO_WINDOW).stdout
+                             timeout=10, creationflags=NO_WINDOW, check=False).stdout
         st = json.loads(out)
         if st.get("BackendState") != "Running":
             return None
@@ -302,7 +299,7 @@ class Serve:
             return
         try:
             got = self.info()
-        except Exception as e:
+        except (OSError, subprocess.SubprocessError, ValueError, LookupError, TypeError, AttributeError) as e:
             got = None
             if not self._waiting_logged:
                 log.info("waiting for Tailscale (%s)", e)

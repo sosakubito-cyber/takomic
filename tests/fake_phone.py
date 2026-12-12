@@ -4,8 +4,10 @@
   python tests/fake_phone.py stream [seconds]            -> streams a 440 Hz tone
   python tests/fake_phone.py badfp                       -> must fail: wrong pinned fingerprint
   python tests/fake_phone.py badsecret                   -> must be rejected as unpaired
+  python tests/fake_phone.py takeover                    -> checks same-phone reconnection
+  python tests/fake_phone.py idle                        -> checks the eight-second timeout
   python tests/fake_phone.py listen [seconds]            -> speaker mode: receives the PC's sound
-  python tests/fake_phone.py flow                        -> pings only / zeros / tone are told apart
+  python tests/fake_phone.py flow                        -> checks audio arrival during pings, zeros and tone
   python tests/fake_phone.py invite                      -> invitations for another phone (/v1/invite)
 
 Certificate pinning is done like the app: TLS is not verified by a CA, but the
@@ -18,11 +20,13 @@ import json
 import ssl
 import sys
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import numpy as np
 import websockets
+from websockets.exceptions import ConnectionClosed
 
 STATE = Path(__file__).with_name(".fake_phone.json")
 
@@ -53,101 +57,112 @@ async def pair(uri: str) -> None:
                 await ws.send(json.dumps({"type": "pair", "v": 1, "token": q["t"],
                                           "deviceId": device_id, "deviceName": "fake-phone"}))
                 reply = json.loads(await ws.recv())
-                print("pair reply:", {k: ("<secret>" if k == "secret" else v) for k, v in reply.items()})
                 if reply.get("type") == "paired":
                     STATE.write_text(json.dumps({"ip": ip, "port": q["p"], "fp": q["fp"],
                                                  "deviceId": device_id, "secret": reply["secret"]}))
-                return
-        except (OSError, asyncio.TimeoutError) as e:
-            print(f"{ip}: {e}")
+                    print("PASS pair")
+                    return
+                raise SystemExit(f"FAIL pair: {reply.get('code')}")
+        except OSError:
+            continue
+    raise SystemExit("FAIL no host replied")
 
 
-async def stream(seconds: float, fp_override: str | None = None, secret_override: str | None = None) -> None:
+@asynccontextmanager
+async def open_stream(*, listen: bool = False, fp_override: str | None = None, secret_override: str | None = None):
     s = json.loads(STATE.read_text())
     url = f"wss://{s['ip']}:{s['port']}/v1/stream"
-    async with websockets.connect(url, ssl=tls_ctx(), open_timeout=5) as ws:
+    async with websockets.connect(url, ssl=tls_ctx(), open_timeout=5, ping_interval=None) as ws:
         check_pin(ws, fp_override or s["fp"])
         await ws.send(json.dumps({"type": "hello", "v": 1, "deviceId": s["deviceId"],
                                   "secret": secret_override or s["secret"], "sampleRate": 48000,
-                                  "format": "s16le", "channels": 1}))
-        first = json.loads(await ws.recv())
-        print("hello reply:", first)
-        if first.get("type") != "ready":
+                                  "format": "s16le", "channels": 1, "listen": listen}))
+        reply = json.loads(await asyncio.wait_for(ws.recv(), 5))
+        if secret_override is not None:
+            if reply != {"type": "error", "code": "unpaired"}:
+                raise SystemExit("FAIL expected unpaired")
+        elif reply.get("type") != "ready":
+            raise SystemExit(f"FAIL expected ready, got {reply.get('code')}")
+        yield ws
+
+
+def tone(n: int) -> bytes:
+    idx = np.arange(n * 960, (n + 1) * 960)
+    return (0.03 * np.sin(2 * np.pi * 440 * idx / 48000) * 32767).astype("<i2").tobytes()
+
+
+async def ping(ws) -> int:
+    await ws.send(json.dumps({"type": "ping", "t": 1}))
+    pong = json.loads(await asyncio.wait_for(ws.recv(), 5))
+    if pong.get("type") != "pong" or pong.get("t") != 1 or type(pong.get("rx_ms")) is not int:
+        raise SystemExit("FAIL invalid pong")
+    return pong["rx_ms"]
+
+
+async def stream(seconds: float, fp_override: str | None = None, secret_override: str | None = None) -> None:
+    async with open_stream(fp_override=fp_override, secret_override=secret_override) as ws:
+        if secret_override is not None:
+            print("PASS unpaired")
             return
         loop = asyncio.get_running_loop()
         start, n = loop.time(), 0
         while loop.time() - start < seconds:
-            idx = np.arange(n * 960, (n + 1) * 960)
-            pcm = (0.03 * np.sin(2 * np.pi * 440 * idx / 48000) * 32767).astype("<i2")
-            await ws.send(pcm.tobytes())
+            await ws.send(tone(n))
             n += 1
             await asyncio.sleep(max(0, start + n * 0.02 - loop.time()))
-        await ws.send(json.dumps({"type": "ping", "t": 1}))
-        print("pong:", await ws.recv())
+        age = await ping(ws)
+        if not 0 <= age < 500:
+            raise SystemExit(f"FAIL stream rx_ms={age}")
+        print(f"PASS stream rx_ms={age}")
+
+
+async def expect_closed(ws, timeout: float) -> None:
+    try:
+        await asyncio.wait_for(ws.recv(), timeout)
+    except ConnectionClosed:
+        return
+    raise SystemExit("FAIL expected disconnect, got another message")
 
 
 async def takeover() -> None:
-    """Regression test for the 'busy' bug: a half-open old connection from the SAME phone
-    must not block its reconnection, and the old connection must be closed."""
-    s = json.loads(STATE.read_text())
-    url = f"wss://{s['ip']}:{s['port']}/v1/stream"
-    hello = json.dumps({"type": "hello", "v": 1, "deviceId": s["deviceId"], "secret": s["secret"],
-                        "sampleRate": 48000, "format": "s16le", "channels": 1})
-    old = await websockets.connect(url, ssl=tls_ctx(), open_timeout=5, ping_interval=None)
-    await old.send(hello)
-    print("old:", json.loads(await old.recv()))
-    # Simulate a half-open connection: keep the socket but stop sending anything.
-    async with websockets.connect(url, ssl=tls_ctx(), open_timeout=5) as new:
-        await new.send(hello)
-        reply = json.loads(await new.recv())
-        print("new (same phone):", reply)
-        assert reply.get("type") == "ready", "same phone was refused"
-        try:
-            await asyncio.wait_for(old.recv(), 3)
-            print("old: still open?!")
-        except Exception as e:
-            print("old connection closed by host:", type(e).__name__)
-        for _ in range(5):
-            await new.send(b"\0" * 1920)
-            await asyncio.sleep(0.02)
-    await old.close()
+    """A reconnect replaces the previous connection from the same phone."""
+    async with open_stream() as old, open_stream() as new:
+        await expect_closed(old, 3)
+        await new.send(bytes(1920))
+        if await ping(new) < 0:
+            raise SystemExit("FAIL new connection received no audio")
     print("PASS takeover")
 
 
 async def idle() -> None:
-    """A connection that goes silent must be closed by the host within ~8 s."""
-    s = json.loads(STATE.read_text())
-    url = f"wss://{s['ip']}:{s['port']}/v1/stream"
-    async with websockets.connect(url, ssl=tls_ctx(), open_timeout=5) as ws:
-        await ws.send(json.dumps({"type": "hello", "v": 1, "deviceId": s["deviceId"], "secret": s["secret"],
-                                  "sampleRate": 48000, "format": "s16le", "channels": 1}))
-        print("hello:", json.loads(await ws.recv()))
-        t0 = asyncio.get_running_loop().time()
-        try:
-            await asyncio.wait_for(ws.recv(), 15)
-        except Exception as e:
-            print(f"closed after {asyncio.get_running_loop().time() - t0:.1f} s ({type(e).__name__})")
+    """No audio or application pings: the host should close after eight seconds."""
+    async with open_stream() as ws:
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        await expect_closed(ws, 12)
+        elapsed = loop.time() - start
+        if elapsed < 7:
+            raise SystemExit(f"FAIL premature close after {elapsed:.1f} s")
+        print(f"PASS idle after {elapsed:.1f} s")
 
 
 async def listen(seconds: float) -> None:
     """Speaker mode: ask the host for the PC's sound and report what arrives.
     Play something on the PC meanwhile; the RMS should rise above silence."""
-    s = json.loads(STATE.read_text())
-    url = f"wss://{s['ip']}:{s['port']}/v1/stream"
-    async with websockets.connect(url, ssl=tls_ctx(), open_timeout=5, max_size=None) as ws:
-        check_pin(ws, s["fp"])
-        await ws.send(json.dumps({"type": "hello", "v": 1, "deviceId": s["deviceId"], "secret": s["secret"],
-                                  "sampleRate": 48000, "format": "s16le", "channels": 1, "listen": True}))
+    async with open_stream(listen=True) as ws:
+        status = json.loads(await asyncio.wait_for(ws.recv(), 5))
+        if status.get("type") != "listening" or status.get("on") is not True:
+            raise SystemExit("FAIL missing listening acknowledgement")
         loop = asyncio.get_running_loop()
         t0 = loop.time()
-        frames, sizes, rms, texts, last_ping = 0, set(), [], [], t0
+        frames, sizes, rms, last_ping = 0, set(), [], t0
         while loop.time() - t0 < seconds:
             if loop.time() - last_ping > 2:
                 await ws.send(json.dumps({"type": "ping", "t": 1}))   # keep the stream alive without mic audio
                 last_ping = loop.time()
             try:
                 msg = await asyncio.wait_for(ws.recv(), 1)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 continue
             if isinstance(msg, bytes):
                 frames += 1
@@ -156,57 +171,35 @@ async def listen(seconds: float) -> None:
                 rms.append(float(np.sqrt(np.mean(pcm ** 2))))
             else:
                 obj = json.loads(msg)
-                if obj.get("type") != "pong":
-                    texts.append(obj)
+                if obj.get("type") == "listen_error":
+                    raise SystemExit("FAIL speaker capture stopped")
         await ws.send(json.dumps({"type": "listen", "on": False}))
-        print("messages:", texts)
         print(f"frames: {frames} in {seconds:.0f} s (expect ~{seconds * 50:.0f} while sound plays), sizes {sizes}")
         if rms:
             print(f"rms: max {max(rms):.4f}, median {sorted(rms)[len(rms) // 2]:.4f}")
-        print("PASS listen" if frames and max(rms) > 0.01 and sizes == {3840} else "FAIL listen")
+        if not frames or max(rms) <= 0.01 or sizes != {3840}:
+            raise SystemExit("FAIL listen")
+        print("PASS listen")
 
 
 async def flow() -> None:
-    """'送信中 but no sound' regression: the host must tell pings-only, digital zeros and real
-    audio apart (pong rx_ms, host.log, tray). Phases: 7 s pings only, 13 s zeros, 4 s tone."""
-    s = json.loads(STATE.read_text())
-    url = f"wss://{s['ip']}:{s['port']}/v1/stream"
-    async with websockets.connect(url, ssl=tls_ctx(), open_timeout=5) as ws:
-        check_pin(ws, s["fp"])
-        await ws.send(json.dumps({"type": "hello", "v": 1, "deviceId": s["deviceId"], "secret": s["secret"],
-                                  "sampleRate": 48000, "format": "s16le", "channels": 1}))
-        print("hello:", json.loads(await ws.recv()))
+    """Pings alone never count as audio. Digital silence and sound are both PCM."""
+    async with open_stream() as ws:
         loop = asyncio.get_running_loop()
-        rx = {}
-
-        async def reader():
-            async for msg in ws:
-                if isinstance(msg, str) and json.loads(msg).get("type") == "pong":
-                    rx.setdefault(phase, []).append(json.loads(msg).get("rx_ms"))
-
-        r = asyncio.create_task(reader())
-        last_ping = 0.0
         for phase, secs in (("pings", 7), ("zeros", 13), ("tone", 4)):
-            base, n = loop.time(), 0
-            while loop.time() < base + secs:
-                if loop.time() - last_ping >= 2:
-                    await ws.send(json.dumps({"type": "ping", "t": 1}))
-                    last_ping = loop.time()
-                if phase == "pings":
-                    await asyncio.sleep(0.1)
-                    continue
-                idx = np.arange(n * 960, (n + 1) * 960)
-                amp = 0.0 if phase == "zeros" else 0.03
-                await ws.send((amp * np.sin(2 * np.pi * 440 * idx / 48000) * 32767).astype("<i2").tobytes())
+            start, n = loop.time(), 0
+            ages = []
+            while loop.time() - start < secs:
+                if phase != "pings":
+                    await ws.send(bytes(1920) if phase == "zeros" else tone(n))
+                if n % 100 == 0:
+                    ages.append(await ping(ws))
                 n += 1
-                await asyncio.sleep(max(0, base + n * 0.02 - loop.time()))
-        await asyncio.sleep(0.3)
-        r.cancel()
-        print("rx_ms by phase:", rx)
-        ok = (all(v == -1 for v in rx.get("pings", [0]))
-              and all(0 <= v < 500 for v in rx.get("zeros", [-1])[1:])
-              and all(0 <= v < 500 for v in rx.get("tone", [-1])))
-        print("PASS flow (now check host.log for the three transitions)" if ok else "FAIL flow")
+                await asyncio.sleep(max(0, start + n * 0.02 - loop.time()))
+            print(phase, "rx_ms:", ages)
+            if not ages or not all(v == -1 if phase == "pings" else 0 <= v < 500 for v in ages):
+                raise SystemExit(f"FAIL flow: {phase}")
+    print("PASS flow arrival times (silence classification is covered by WindowsChecks)")
 
 
 async def request_invite(s: dict, secret: str) -> dict:
@@ -249,11 +242,13 @@ async def invite() -> None:
     results["new phone can invite too"] = r4.get("type") == "invite"
     for k, v in results.items():
         print(("PASS " if v else "FAIL ") + k)
-    print("PASS invite" if all(results.values()) else "FAIL invite")
+    if not all(results.values()):
+        raise SystemExit("FAIL invite")
+    print("PASS invite")
 
 
 if __name__ == "__main__":
-    cmd = sys.argv[1]
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "invite":
         asyncio.run(invite())
     elif cmd == "pair":
@@ -272,3 +267,5 @@ if __name__ == "__main__":
         asyncio.run(listen(float(sys.argv[2]) if len(sys.argv) > 2 else 6))
     elif cmd == "flow":
         asyncio.run(flow())
+    else:
+        raise SystemExit(__doc__)

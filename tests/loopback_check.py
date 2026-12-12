@@ -1,6 +1,6 @@
 """End-to-end check: record from 'CABLE Output' while fake_iphone.py streams a tone.
 
-Run server.py first, then:  python tests/loopback_check.py [ws_url]
+Run legacy/server.py first, then:  python tests/loopback_check.py [ws_url]
 Passes if the recording's dominant frequency is ~440 Hz.
 """
 
@@ -21,7 +21,7 @@ print("recording from:", sd.query_devices(dev)["name"])
 
 rec = sd.rec(int(RATE * 5), samplerate=RATE, channels=1, dtype="float32", device=dev,
              extra_settings=sd.WasapiSettings(auto_convert=True))
-subprocess.run([sys.executable, str(Path(__file__).with_name("fake_iphone.py")), url, "4"], check=True)
+subprocess.run([sys.executable, str(Path(__file__).resolve().parents[1] / "legacy" / "fake_iphone.py"), url, "4"], check=True)
 sd.wait()
 
 x = rec[:, 0]
@@ -29,4 +29,6 @@ active = x[np.abs(x) > 1e-4]
 spec = np.abs(np.fft.rfft(x * np.hanning(len(x))))
 peak_hz = np.argmax(spec) * RATE / len(x)
 print(f"peak amplitude={np.abs(x).max():.4f}  active={len(active) / RATE:.2f}s  dominant={peak_hz:.1f} Hz")
-print("PASS" if abs(peak_hz - 440) < 5 and len(active) > RATE * 2 else "FAIL")
+if abs(peak_hz - 440) >= 5 or len(active) <= RATE * 2:
+    raise SystemExit("FAIL")
+print("PASS")
