@@ -171,7 +171,7 @@ def mat_sauce():
 
 
 def mat_mayo():
-    m, nt, b = principled("Mayo")
+    m, _, b = principled("Mayo")
     set_in(b, "Base Color", (0.97, 0.88, 0.60, 1))
     set_in(b, "Roughness", 0.32)
     set_in(b, "Subsurface Weight", 0.5)
@@ -181,7 +181,7 @@ def mat_mayo():
 
 
 def mat_aonori():
-    m, nt, b = principled("Aonori")
+    m, _, b = principled("Aonori")
     set_in(b, "Base Color", (0.09, 0.30, 0.035, 1))
     set_in(b, "Roughness", 0.55)
     m.use_backface_culling = False
@@ -365,7 +365,6 @@ def make_flake(mat, seed, length, width):
     for v in bm.verts:
         u = v.co.x + 0.5            # 0..1 along
         t = v.co.y * 2              # -1..1 across
-        x = (u - 0.5) * length
         y = t * width / 2
         # ripples + cup + twist
         z = (0.10 * math.sin(u * math.tau * 2.2 + ph[0]) + 0.035 * math.sin(u * math.tau * 6 + ph[1])) * width \
@@ -384,7 +383,6 @@ def make_flake(mat, seed, length, width):
     # torn edges: drop faces along the border by noise
     kill = []
     for f in bm.faces:
-        c = f.calc_center_median()
         lu = [l[uv].uv for l in f.loops]
         u = sum(p[0] for p in lu) / len(lu)
         t = sum(p[1] for p in lu) / len(lu) * 2 - 1
@@ -445,8 +443,8 @@ def scene_setup(size):
                     d.use = d.type == backend
                 sc.cycles.device = "GPU"
                 break
-        except Exception:
-            continue
+        except (TypeError, ValueError, RuntimeError, OSError) as error:
+            print(f"Cycles {backend} unavailable: {error}")
     sc.cycles.samples = 64 if QUICK else 384
     sc.cycles.use_denoising = True
     sc.render.film_transparent = True
@@ -546,8 +544,8 @@ def make_boat():
         if v.co.z > 0:      # flared sides
             v.co.x *= 1.08
             v.co.y *= 1.10
-    top = [f for f in bm.faces if f.normal.z > 0.9][0]
-    r = bmesh.ops.inset_individual(bm, faces=[top], thickness=0.07)
+    top = next(f for f in bm.faces if f.normal.z > 0.9)
+    bmesh.ops.inset_individual(bm, faces=[top], thickness=0.07)
     bmesh.ops.translate(bm, verts=top.verts, vec=(0, 0, -0.42))
     me = bpy.data.meshes.new("boat")
     bm.to_mesh(me)

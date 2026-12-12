@@ -1,6 +1,6 @@
 """Export the Blender takoyaki icon into the iOS app and the Windows host.
 
-Usage: python tools/export_takoyaki_assets.py [render_dir]
+Usage: python tools/export_takoyaki_assets.py [design/blender2]
   ios/iPhoneMic/Assets.xcassets/AppIcon.appiconset/icon-1024.png
   windows/Takomic.Host/takomic.ico
 
@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "design" / "blender"
+SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "design" / "blender2"
 
 
 def main():

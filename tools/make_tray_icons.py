@@ -56,13 +56,11 @@ def draw_ball(canvas: Image.Image, ball: Image.Image, size_px: int) -> None:
     bx = x0 + (bw - b.width) // 2
     by = y1 - b.height
     # A thin soft rim of light around the ball: keeps the silhouette on dark taskbars.
-    rim = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     mask = Image.new("L", canvas.size, 0)
     mask.paste(b.getchannel("A"), (bx, by))
     grown = mask.filter(ImageFilter.MaxFilter(max(3, (SS // 2) * 2 + 1)))
-    rim.putalpha(grown.point(lambda v: v * 90 // 255))
     rim_rgb = Image.new("RGBA", canvas.size, (240, 214, 170, 0))
-    rim_rgb.putalpha(rim.getchannel("A"))
+    rim_rgb.putalpha(grown.point(lambda v: v * 90 // 255))
     canvas.alpha_composite(rim_rgb)
     canvas.alpha_composite(b, (bx, by))
 
@@ -118,7 +116,6 @@ def save_ico(path: Path, images) -> None:
 def sheet(frames) -> Image.Image:
     """frames: list of (label, {size: image}). Light and dark taskbar backgrounds, x1 and x8."""
     zoom = 8
-    names = [label for label, _ in frames]
     cell = 32 * zoom + 80
     pad = 24
     rows = [("Light taskbar", (243, 243, 243), (30, 30, 30)), ("Dark taskbar", (32, 32, 32), (235, 235, 235))]
