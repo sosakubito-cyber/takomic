@@ -33,7 +33,7 @@ internal sealed class DevicesForm : Form
     {
         if (InvokeRequired) { BeginInvoke(Reload); return; }
         _list.Items.Clear();
-        foreach (var d in _store.Devices.OrderByDescending(d => d.PairedAt))
+        foreach (var d in _store.Devices)
         {
             var item = new ListViewItem(new[]
             {

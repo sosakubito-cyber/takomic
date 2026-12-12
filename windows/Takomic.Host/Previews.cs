@@ -5,60 +5,51 @@ namespace Takomic.Host;
 
 /// <summary>
 /// Debug builds only: `Takomic.exe --render-previews &lt;dir&gt;` saves PNGs of the main window in each
-/// state, for the owner to look at before anything ships. Needs TAKOMIC_PROFILE (never the real
-/// data). The window stays off screen; DrawToBitmap captures its client area. The QR code in the pictures is a
+/// state, for the owner to look at before anything ships. Uses only in-memory
+/// demo devices. The window stays off screen; DrawToBitmap captures its client area. The QR code in the pictures is a
 /// dummy (no real address, port, fingerprint or token). TAKOMIC_LANG=ja|en picks the language.
 /// </summary>
 internal static class Previews
 {
-    public const string DummyPairUri = "takomic://pair?v=1&n=PREVIEW&t=preview-only-not-a-real-code";
+    private const string DummyPairUri = "takomic://pair?v=1&n=PREVIEW&t=preview-only-not-a-real-code";
 
     public static void Render(string dir)
     {
-        if (Paths.Profile == null)
-        {
-            Log.Error("previews: set TAKOMIC_PROFILE so the real data is never touched");
-            return;
-        }
         Directory.CreateDirectory(dir);
         PairPanel.PreviewUri = DummyPairUri;
         var lang = L.Japanese ? "ja" : "en";
-        var store = new PairingStore();
-        var identity = HostIdentity.LoadOrCreate();
         const string phone = "iPhone 15 Pro";
-        var states = new (string Name, string[] Devices, StatusKind Kind, string Text, bool Tip, bool Qr, bool CableMissing)[]
+        RenderState("1_no_phone_qr", tip: true);
+        RenderState("2_paired_waiting", paired: true);
+        RenderState("3_receiving", paired: true, receiving: true);
+        RenderState("4_another_phone_qr", paired: true, qr: true);
+        RenderState("5_vbcable_missing", cableMissing: true);
+
+        void RenderState(string name, bool paired = false, bool receiving = false, bool tip = false,
+            bool qr = false, bool cableMissing = false)
         {
-            ("1_no_phone_qr", Array.Empty<string>(), StatusKind.Waiting, L.T("待機中（スマホからの接続を待っています）"), true, false, false),
-            ("2_paired_waiting", new[] { phone }, StatusKind.Waiting, L.T("待機中（スマホからの接続を待っています）"), false, false, false),
-            ("3_receiving", new[] { phone }, StatusKind.Receiving, L.F("受信中：{0}", phone), false, false, false),
-            ("4_another_phone_qr", new[] { phone }, StatusKind.Waiting, L.T("待機中（スマホからの接続を待っています）"), false, true, false),
-            ("5_vbcable_missing", Array.Empty<string>(), StatusKind.Problem, L.T("VB-CABLE が見つかりません"), false, false, true),
-        };
-        foreach (var s in states)
-        {
-            using var form = new MainForm(store, identity, () => 53800, () => { }, () => { }, () => { })
+            var store = new PairingStore(new HostState
             {
-                PreviewDevices = s.Devices,
-                PreviewTip = s.Tip,
+                Devices = paired ? [new PairedDevice { Name = phone }] : [],
+            });
+            using var form = new MainForm(store, "", 53800, () => { }, () => { }, () => { })
+            {
+                PreviewTip = tip,
                 StartPosition = FormStartPosition.Manual,
                 Location = new Point(-20000, -20000),
                 ShowInTaskbar = false,
             };
-            form.SetStatus(s.Kind, s.Text, s.Kind == StatusKind.Receiving ? phone : null);
-            form.SetAudioSetup(s.CableMissing, false);
+            var (kind, text) = TrayApp.Status(cableMissing, !cableMissing, receiving ? phone : null, AudioFlow.Audio);
+            form.SetStatus(kind, text);
+            form.SetAudioSetup(cableMissing, false);
             form.Show();
-            if (s.Qr) form.RequestQr();
-            for (var i = 0; i < 8; i++)
-            {
-                Application.DoEvents();
-                Thread.Sleep(60);
-            }
-            var file = Path.Combine(dir, $"main_{s.Name}_{lang}.png");
+            if (qr) form.RequestQr();
+            Application.DoEvents();
+            var file = Path.Combine(dir, $"main_{name}_{lang}.png");
             using (var shot = Capture(form))
             {
                 shot.Save(file, ImageFormat.Png);
             }
-            Log.Info($"previews: wrote {file}");
             form.Hide();
         }
     }

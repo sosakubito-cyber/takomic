@@ -1,6 +1,13 @@
-# HANDOFF（2026-12-04）
+# HANDOFF（2026-12-12）
 
-## 最新（2026-12-04 夜）：iPhone から別の iPhone を招く・複数の PC（Windows 0.2.5 公開、iOS 1.0.4 は未提出）
+## 2026-12-12　Windows 0.2.6 の受信と表示（ブランチで検証、未公開）
+
+- `astra/master-prompt-20261212` は `windows-window` の `d2f83d2` から分岐。`StreamServer.cs` で受信処理を共通化し、接続ごとに音声の有無を判定する。空・奇数バイトは音声に数えない。`AudioSink.cs` では NAudio に受信配列と長さを直接渡す。端末を切り替えた際の出力バッファの消去も同じロック内で行う。
+- `TrayApp.cs` と `MainForm.cs` は湯気のタイマーを共有する。接続直後の湯気は維持。開始方法を日英とも長押しに訂正。`Previews.cs` は架空の端末と見本の QR だけで日英各5画面を描く。`tools/` のアイコン生成元は `design/blender2` に統一した。
+- ルートで `dotnet run --project tests/WindowsChecks -c Release` と `python tests/check_windows_strings.py` が成功。ローカルのパイプで分割した 1,920 バイトを送り、再生バッファから同じ 20 ms 分を読み戻した。無音・再接続・8秒の切断も確認。Windows の CI に両検査を追加し、同じ設定の単一 exe をローカルで生成済み。
+- 実機での次の確認は iPhone からの新規ペアリング、長押しから CABLE Output での録音、PC の音を聞きながらの出力機器の切り替え。今回の自動検査は認証後の通信と再生バッファまで。インストール、実際の録音、公開は行っていない。
+
+## 2026-12-04 夜　iPhone から別の iPhone を招く・複数の PC（Windows 0.2.5 公開、iOS 1.0.4 再提出）
 - **招待の QR**（ユーザー発案）：登録済みの iPhone の「…」→「別の iPhone を追加（QR を表示）」で、PC が発行した一回きりの `takomic://pair` を iPhone の画面に QR で出す。新しい iPhone は普通に「PC を追加」で読む（古いアプリでも読める）。仕様 `docs/protocol.md` §3.3（`/v1/invite`、hello と同じ認証、5分・1回）。PC は有効な合言葉を最大8個同時に持つ（PC の QR 画面と招待が打ち消し合わない）。0.2.4 以前の PC は 404 → iPhone は「PC の Takomic を新しくして」と出す
   - 試験：`tests/fake_phone.py invite`（7項目 PASS：未登録は拒否、2台目が組める、同じ招待の2回目は拒否、約5分、後の招待が前を消さない、新しい端末も招待できる）。実機：13 Pro の QR で iPhone 17（App Store の 1.0.2）がつながった（ユーザー確認）
 - **複数の PC**：iPhone が PC を何台でも覚える（`PairingStore` は一覧＋使用中の hostId。秘密は従来どおり hostId ごとにキーチェーン。1.0.3 以前の1台は初回に一覧へ移す）。メイン画面の PC の欄を押すと一覧（切り替え・ゴミ箱で解除・PC を追加）。切り替えてもマイクと「PC の音を聞く」は元の状態を保つ。**2台の PC での実切り替えは未試験**（PC が1台しかない）

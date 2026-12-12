@@ -3,13 +3,13 @@ using System.Text.Json;
 
 namespace Takomic.Host;
 
-internal sealed class PairedDevice
+internal sealed record PairedDevice
 {
-    public string DeviceId { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string SecretSha256 { get; set; } = "";
-    public DateTime PairedAt { get; set; }
-    public DateTime? LastSeen { get; set; }
+    public string DeviceId { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string SecretSha256 { get; init; } = "";
+    public DateTime PairedAt { get; init; }
+    public DateTime? LastSeen { get; init; }
 }
 
 internal sealed class HostState
@@ -32,30 +32,37 @@ internal sealed class PairingStore
 
     public event Action? Changed;
 
-    public PairingStore()
+    public PairingStore() : this(Load()) => Save();
+
+    internal PairingStore(HostState state) => _state = state;
+
+    private static HostState Load()
     {
-        HostState? s = null;
         try
         {
             if (File.Exists(Paths.State))
             {
-                s = JsonSerializer.Deserialize<HostState>(File.ReadAllText(Paths.State));
+                return JsonSerializer.Deserialize<HostState>(File.ReadAllText(Paths.State)) ?? new();
             }
         }
         catch (Exception e)
         {
             Log.Error($"could not read state.json: {e.Message}");
         }
-        _state = s ?? new HostState();
-        Save();
+        return new();
     }
 
     public string HostId => _state.HostId;
     public int Port => _state.Port;
 
+    public int DeviceCount
+    {
+        get { lock (_gate) return _state.Devices.Count; }
+    }
+
     public IReadOnlyList<PairedDevice> Devices
     {
-        get { lock (_gate) { return _state.Devices.Select(Clone).ToList(); } }
+        get { lock (_gate) { return _state.Devices.OrderByDescending(d => d.PairedAt).ToArray(); } }
     }
 
     /// <summary>Creates a fresh single-use token valid for 5 minutes.</summary>
@@ -108,10 +115,11 @@ internal sealed class PairingStore
             _tokens.Remove(match); // single use
             secret = Base64Url(RandomNumberGenerator.GetBytes(32));
             _state.Devices.RemoveAll(d => d.DeviceId == deviceId);
+            var name = deviceName.Trim();
             _state.Devices.Add(new PairedDevice
             {
                 DeviceId = deviceId,
-                Name = string.IsNullOrWhiteSpace(deviceName) ? L.T("スマホ") : deviceName.Trim()[..Math.Min(64, deviceName.Trim().Length)],
+                Name = name.Length == 0 ? L.T("スマホ") : name[..Math.Min(64, name.Length)],
                 SecretSha256 = Hash(secret),
                 PairedAt = DateTime.Now,
             });
@@ -125,20 +133,18 @@ internal sealed class PairingStore
     {
         lock (_gate)
         {
-            var d = _state.Devices.FirstOrDefault(x => x.DeviceId == deviceId);
-            if (d == null)
-            {
-                return null;
-            }
+            var index = _state.Devices.FindIndex(x => x.DeviceId == deviceId);
+            if (index < 0) return null;
+            var d = _state.Devices[index];
             var ok = CryptographicOperations.FixedTimeEquals(
                 Convert.FromHexString(d.SecretSha256), Convert.FromHexString(Hash(secret)));
             if (!ok)
             {
                 return null;
             }
-            d.LastSeen = DateTime.Now;
+            _state.Devices[index] = d with { LastSeen = DateTime.Now };
             Save();
-            return Clone(d);
+            return _state.Devices[index];
         }
     }
 
@@ -176,10 +182,4 @@ internal sealed class PairingStore
 
     private static string Base64Url(byte[] b) =>
         Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-
-    private static PairedDevice Clone(PairedDevice d) => new()
-    {
-        DeviceId = d.DeviceId, Name = d.Name, SecretSha256 = d.SecretSha256,
-        PairedAt = d.PairedAt, LastSeen = d.LastSeen,
-    };
 }

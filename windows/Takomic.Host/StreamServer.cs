@@ -3,9 +3,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Security.Authentication;
-using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -17,48 +15,36 @@ using Microsoft.Extensions.Logging;
 namespace Takomic.Host;
 
 /// <summary>TLS 1.3 WebSocket server implementing docs/protocol.md (v1).</summary>
-internal sealed class StreamServer : IAsyncDisposable
+internal sealed class StreamServer(AudioSink audio) : IAsyncDisposable
 {
-    private readonly HostIdentity _identity;
-    private readonly PairingStore _store;
-    private readonly AudioSink _audio;
     private readonly LoopbackSource _loopback = new();
     private WebApplication? _app;
 
     public int Port { get; private set; }
-    public string? ActiveDevice { get; private set; }
 
     public event Action? StateChanged;
     public event Action<string>? Paired;
 
-    public StreamServer(HostIdentity identity, PairingStore store, AudioSink audio)
+    public async Task StartAsync(HostIdentity identity, PairingStore store)
     {
-        _identity = identity;
-        _store = store;
-        _audio = audio;
-    }
-
-    public async Task StartAsync()
-    {
-        foreach (var port in new[] { _store.Port, 53800, 53801, 53802, 0 }.Distinct())
+        foreach (var port in new[] { store.Port, 53800, 53801, 53802, 0 }.Distinct())
         {
             try
             {
-                await StartOnAsync(port);
-                _store.SetPort(Port);
+                await StartOnAsync(port, identity, store);
+                store.SetPort(Port);
                 Log.Info($"listening on port {Port} (TLS 1.3)");
                 return;
             }
             catch (Exception e) when (e is IOException || e.InnerException is SocketException || e is SocketException)
             {
                 Log.Warn($"port {port} unavailable: {e.Message}");
-                if (_app != null) { await _app.DisposeAsync(); _app = null; }
             }
         }
         throw new InvalidOperationException("no port available");
     }
 
-    private async Task StartOnAsync(int port)
+    private async Task StartOnAsync(int port, HostIdentity identity, PairingStore store)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Logging.ClearProviders();
@@ -66,7 +52,7 @@ internal sealed class StreamServer : IAsyncDisposable
         {
             k.Listen(IPAddress.IPv6Any, port, o => o.UseHttps(new HttpsConnectionAdapterOptions
             {
-                ServerCertificate = _identity.Certificate,
+                ServerCertificate = identity.Certificate,
                 SslProtocols = SslProtocols.Tls13,
                 ClientCertificateMode = ClientCertificateMode.NoCertificate,
             }));
@@ -77,14 +63,21 @@ internal sealed class StreamServer : IAsyncDisposable
             KeepAliveInterval = TimeSpan.FromSeconds(5),
             KeepAliveTimeout = TimeSpan.FromSeconds(10), // drop peers that stop answering pings
         });
-        app.MapGet("/v1/info", () => Results.Json(new { app = "takomic", v = 1, id = _store.HostId }));
-        app.Map("/v1/pair", HandlePair);
-        app.Map("/v1/stream", HandleStream);
-        app.Map("/v1/invite", HandleInvite);
-        await app.StartAsync();
-        _app = app;
-        var addr = app.Urls.FirstOrDefault() ?? "";
-        Port = port != 0 ? port : new Uri(addr.Replace("[::]", "localhost")).Port;
+        app.MapGet("/v1/info", () => Results.Json(new { app = "takomic", v = 1, id = store.HostId }));
+        app.Map("/v1/pair", ctx => HandleAsync(ctx, "pair", store, identity.Fingerprint));
+        app.Map("/v1/stream", ctx => HandleAsync(ctx, "hello", store, identity.Fingerprint));
+        app.Map("/v1/invite", ctx => HandleAsync(ctx, "invite", store, identity.Fingerprint));
+        try
+        {
+            await app.StartAsync();
+            Port = port != 0 ? port : new Uri(app.Urls.First()).Port;
+            _app = app;
+        }
+        catch
+        {
+            await app.DisposeAsync();
+            throw;
+        }
     }
 
     /// <summary>IPv4 addresses phones can try (LAN, Tailscale, ...), most likely first.</summary>
@@ -104,8 +97,9 @@ internal sealed class StreamServer : IAsyncDisposable
             {
                 continue;
             }
-            var hasGateway = ni.GetIPProperties().GatewayAddresses.Any(g => !g.Address.Equals(IPAddress.Any));
-            foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+            var properties = ni.GetIPProperties();
+            var hasGateway = properties.GatewayAddresses.Any(g => !g.Address.Equals(IPAddress.Any));
+            foreach (var ua in properties.UnicastAddresses)
             {
                 if (ua.Address.AddressFamily != AddressFamily.InterNetwork)
                 {
@@ -123,394 +117,378 @@ internal sealed class StreamServer : IAsyncDisposable
         return list.OrderBy(x => x.rank).Select(x => x.ip).Distinct().ToList();
     }
 
-    private async Task HandlePair(HttpContext ctx)
+    private static readonly JsonSerializerOptions CamelCase = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    // Optional audio fields preserve the v1 defaults for older phones.
+    internal sealed record Request(string Type, string? DeviceId, string? DeviceName, string? Token,
+        string? Secret, string? Format, int? Channels, int? SampleRate, bool? Listen)
     {
-        if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
-        using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
-        var msg = await ReceiveTextAsync(ws, TimeSpan.FromSeconds(15));
-        var obj = Parse(msg);
-        if (obj?["type"]?.GetValue<string>() != "pair")
-        {
-            await CloseAsync(ws, new { type = "error", code = "bad_request" });
-            return;
-        }
-        var deviceId = obj["deviceId"]?.GetValue<string>() ?? "";
-        var deviceName = obj["deviceName"]?.GetValue<string>() ?? "";
-        var secret = _store.TryPair(obj["token"]?.GetValue<string>() ?? "", deviceId, deviceName);
-        if (secret == null)
-        {
-            Log.Warn($"pairing rejected from {ctx.Connection.RemoteIpAddress}");
-            await CloseAsync(ws, new { type = "error", code = "bad_token" });
-            return;
-        }
-        Log.Info($"paired: {deviceName} ({ctx.Connection.RemoteIpAddress})");
-        await CloseAsync(ws, new
-        {
-            type = "paired", hostId = _store.HostId, hostName = Environment.MachineName, secret,
-        });
-        Paired?.Invoke(deviceName);
+        public bool SupportsAudio => Format is null or "s16le" && Channels is null or 1
+            && SampleRate is null or AudioSink.SampleRate;
     }
 
-    /// <summary>
-    /// A paired phone asks for a one-time pairing URL to show as a QR code, so another phone can
-    /// be added without going to the PC (docs/protocol.md §3.3). Same token rules as the PC's QR.
-    /// </summary>
-    private async Task HandleInvite(HttpContext ctx)
+    private sealed record Control(string Type, double? T, bool? On);
+
+    internal static T? Parse<T>(ReadOnlySpan<byte> json) where T : class
     {
-        if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
-        using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
-        var obj = Parse(await ReceiveTextAsync(ws, TimeSpan.FromSeconds(15)));
-        if (obj?["type"]?.GetValue<string>() != "invite")
-        {
-            await CloseAsync(ws, new { type = "error", code = "bad_request" });
-            return;
-        }
-        var device = _store.Authenticate(obj["deviceId"]?.GetValue<string>() ?? "",
-                                         obj["secret"]?.GetValue<string>() ?? "");
-        if (device == null)
-        {
-            Log.Warn($"invite rejected (unpaired) from {ctx.Connection.RemoteIpAddress}");
-            await CloseAsync(ws, new { type = "error", code = "unpaired" });
-            return;
-        }
-        var token = _store.NewToken(out var expires);
-        Log.Info($"invite issued to {device.Name}");
-        await CloseAsync(ws, new
-        {
-            type = "invite",
-            uri = PairPanel.PairUri(_store, _identity, Port, token),
-            expiresIn = (int)Math.Round((expires - DateTime.UtcNow).TotalSeconds),
-        });
+        try { return JsonSerializer.Deserialize<T>(json, CamelCase); }
+        catch (JsonException) { return null; }
     }
 
-    private async Task HandleStream(HttpContext ctx)
+    private async Task HandleAsync(HttpContext ctx, string expected, PairingStore store, string fingerprint)
     {
         if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
         using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
-        var hello = Parse(await ReceiveTextAsync(ws, TimeSpan.FromSeconds(15)));
-        if (hello?["type"]?.GetValue<string>() != "hello")
-        {
-            await CloseAsync(ws, new { type = "error", code = "bad_request" });
-            return;
-        }
-        var device = _store.Authenticate(hello["deviceId"]?.GetValue<string>() ?? "",
-                                         hello["secret"]?.GetValue<string>() ?? "");
-        if (device == null)
-        {
-            Log.Warn($"stream rejected (unpaired) from {ctx.Connection.RemoteIpAddress}");
-            await CloseAsync(ws, new { type = "error", code = "unpaired" });
-            return;
-        }
-        var rate = hello["sampleRate"]?.GetValue<int>() ?? AudioSink.SampleRate;
-        if (hello["format"]?.GetValue<string>() is { } fmt && fmt != "s16le" ||
-            (hello["channels"]?.GetValue<int>() ?? 1) != 1 || rate != AudioSink.SampleRate)
-        {
-            await CloseAsync(ws, new { type = "error", code = "unsupported_format" });
-            return;
-        }
-        var me = new ActiveStream(device.DeviceId, device.Name, ws);
-        ActiveStream? stale = null;
-        lock (_streamGate)
-        {
-            if (_current != null)
-            {
-                if (_current.DeviceId == device.DeviceId)
-                {
-                    // The same phone reconnected (Wi-Fi blip, wake from sleep...). Its old
-                    // connection is half-open and would otherwise block it as "busy".
-                    stale = _current;
-                }
-                else if (DateTime.UtcNow - _current.LastMessage > IdleTimeout)
-                {
-                    stale = _current; // the other phone went silent: let this one in
-                }
-                else
-                {
-                    Log.Warn($"stream refused (busy): {device.Name} while {_current.Name} is sending");
-                    _ = CloseAsync(ws, new { type = "error", code = "busy" });
-                    return;
-                }
-            }
-            _current = me;
-        }
-        if (stale != null)
-        {
-            Log.Info($"replacing stale stream from {stale.Name}");
-            stale.Abort();
-        }
-        // Text replies and speaker frames share the socket: one send at a time.
-        var sendLock = new SemaphoreSlim(1, 1);
-        async Task SendText(object o)
-        {
-            await sendLock.WaitAsync();
-            try { await SendJsonAsync(ws, o); }
-            finally { sendLock.Release(); }
-        }
-        // Speaker mode: the PC's sound goes back to the phone on this same connection.
-        // At most ~300 ms may queue; older frames are dropped so latency stays low.
-        var frames = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(15)
-        {
-            FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true,
-        });
-        var listening = false;
-        void OnFrame(byte[] f) => frames.Writer.TryWrite(f);
-        object ListenState()
-        {
-            if (_loopback.Problem is { } p) return new { type = "listen_error", code = p };
-            return new { type = "listening", on = true, device = _loopback.DeviceName };
-        }
-        void OnLoopbackState()
-        {
-            if (listening) _ = SendText(ListenState()).ContinueWith(_ => { });
-        }
-        async Task SetListen(bool on)
-        {
-            if (on == listening) return;
-            listening = on;
-            if (on)
-            {
-                _loopback.Frame += OnFrame;
-                _loopback.StateChanged += OnLoopbackState;
-                _loopback.AddUser();
-                Log.Info($"speaker: {device.Name} is listening");
-            }
-            else
-            {
-                _loopback.Frame -= OnFrame;
-                _loopback.StateChanged -= OnLoopbackState;
-                _loopback.RemoveUser();
-                await SendText(new { type = "listening", on = false });
-                Log.Info($"speaker: {device.Name} stopped listening");
-            }
-        }
-        var pump = Task.Run(async () =>
+        var buffer = new byte[8192 + 1];
+        Request? request;
+        using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15)))
         {
             try
             {
-                await foreach (var f in frames.Reader.ReadAllAsync(me.Cancel.Token))
+                var (type, size) = await ReceiveAsync(ws, buffer, timeout.Token);
+                request = type == WebSocketMessageType.Text ? Parse<Request>(buffer.AsSpan(0, size)) : null;
+            }
+            catch (Exception e) when (Disconnected(e)) { return; }
+        }
+        if (request == null || request.Type != expected)
+        {
+            await RejectAsync(ws, "bad_request");
+            return;
+        }
+
+        var id = request.DeviceId ?? "";
+        if (expected == "pair")
+        {
+            var name = request.DeviceName ?? "";
+            var secret = store.TryPair(request.Token ?? "", id, name);
+            if (secret == null)
+            {
+                Log.Warn("pairing rejected");
+                await RejectAsync(ws, "bad_token");
+                return;
+            }
+            Log.Info("phone paired");
+            await CloseAsync(ws, new { type = "paired", hostId = store.HostId, hostName = Environment.MachineName, secret });
+            Paired?.Invoke(name);
+            return;
+        }
+
+        var device = store.Authenticate(id, request.Secret ?? "");
+        if (device == null)
+        {
+            Log.Warn($"{expected} rejected (unpaired)");
+            await RejectAsync(ws, "unpaired");
+            return;
+        }
+        if (expected == "invite")
+        {
+            var token = store.NewToken(out var expires);
+            Log.Info("invite issued");
+            await CloseAsync(ws, new
+            {
+                type = "invite",
+                uri = PairPanel.PairUri(store, fingerprint, Port, token),
+                expiresIn = (int)Math.Round((expires - DateTime.UtcNow).TotalSeconds),
+            });
+            return;
+        }
+        if (!request.SupportsAudio)
+        {
+            await RejectAsync(ws, "unsupported_format");
+            return;
+        }
+        await StreamAsync(ws, device, request.Listen == true);
+    }
+
+    private const int IdleMs = 8000;
+    private readonly Lock _streamGate = new();
+    private ActiveStream? _current;
+
+    public (string? Device, AudioFlow Flow) Active
+    {
+        get { lock (_streamGate) return (_current?.Device.Name, _current?.Flow ?? AudioFlow.Unknown); }
+    }
+
+    private sealed class ActiveStream(PairedDevice device, WebSocket socket, LoopbackSource loopback)
+    {
+        public PairedDevice Device { get; } = device;
+        public WebSocket Socket { get; } = socket;
+        public long LastMessage { get; set; } = Environment.TickCount64;
+        public AudioActivity Activity { get; } = new(Environment.TickCount64);
+        public AudioFlow Flow { get; set; }
+
+        // Responses and speaker audio share a socket. Only one send may be in flight.
+        private readonly SemaphoreSlim _sendLock = new(1, 1);
+        private volatile Channel<byte[]>? _frames;
+
+        public Task ReplyAsync(object value) =>
+            SendAsync(JsonSerializer.SerializeToUtf8Bytes(value), WebSocketMessageType.Text);
+
+        private async Task SendAsync(byte[] data, WebSocketMessageType type, Channel<byte[]>? source = null)
+        {
+            await _sendLock.WaitAsync();
+            try
+            {
+                // Discard queued audio and device notifications after "listen off".
+                if (source == null || source == _frames)
+                    await Socket.SendAsync(data.AsMemory(), type, true, CancellationToken.None);
+            }
+            finally { _sendLock.Release(); }
+        }
+
+        public async Task CloseOutputAsync(WebSocketCloseStatus status)
+        {
+            StopListening();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            await _sendLock.WaitAsync(timeout.Token);
+            try { await Socket.CloseOutputAsync(status, null, timeout.Token); }
+            finally { _sendLock.Release(); }
+        }
+
+        public async Task SetListenAsync(bool on)
+        {
+            if (!on)
+            {
+                StopListening();
+                await ReplyAsync(new { type = "listening", on = false });
+                return;
+            }
+            if (_frames is { } existing)
+            {
+                await ReportSpeakerAsync(existing);
+                return;
+            }
+            // Mic-only calls need no queue. Bound speaker latency to 15 x 20 ms.
+            var queue = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(15)
+            {
+                FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true,
+            });
+            _frames = queue;
+            loopback.Frame += OnFrame;
+            loopback.StateChanged += OnLoopbackState;
+            loopback.AddUser();
+            await ReportSpeakerAsync(queue);
+            _ = PumpAsync(queue);
+        }
+
+        public void StopListening()
+        {
+            if (_frames is not { } queue) return;
+            _frames = null;
+            loopback.Frame -= OnFrame;
+            loopback.StateChanged -= OnLoopbackState;
+            queue.Writer.TryComplete();
+            loopback.RemoveUser();
+        }
+
+        private void OnFrame(byte[] frame) => _frames?.Writer.TryWrite(frame);
+
+        private void OnLoopbackState()
+        {
+            if (_frames is { } queue) _ = ReportSpeakerAsync(queue);
+        }
+
+        private async Task ReportSpeakerAsync(Channel<byte[]> queue)
+        {
+            object state = loopback.Problem is { } code
+                ? new { type = "listen_error", code }
+                : new { type = "listening", on = true, device = loopback.DeviceName };
+            try { await SendAsync(JsonSerializer.SerializeToUtf8Bytes(state), WebSocketMessageType.Text, queue); }
+            catch (Exception e) when (Disconnected(e)) { Socket.Abort(); }
+        }
+
+        private async Task PumpAsync(Channel<byte[]> queue)
+        {
+            try
+            {
+                await foreach (var frame in queue.Reader.ReadAllAsync())
                 {
-                    await sendLock.WaitAsync(me.Cancel.Token);
-                    try { await ws.SendAsync(f, WebSocketMessageType.Binary, true, me.Cancel.Token); }
-                    finally { sendLock.Release(); }
+                    if (queue != _frames) break;
+                    await SendAsync(frame, WebSocketMessageType.Binary, queue);
                 }
             }
-            catch
+            catch (Exception e) when (Disconnected(e)) { Socket.Abort(); }
+        }
+    }
+
+    private static bool Disconnected(Exception e) =>
+        e is WebSocketException or IOException or OperationCanceledException or ObjectDisposedException;
+
+    internal async Task StreamAsync(WebSocket ws, PairedDevice device, bool listen)
+    {
+        var me = new ActiveStream(device, ws, _loopback);
+        ActiveStream? previous;
+        bool busy;
+        lock (_streamGate)
+        {
+            previous = _current;
+            // A reconnect replaces the same phone immediately. Another phone must wait for idle.
+            busy = previous != null && previous.Device.DeviceId != device.DeviceId
+                && me.LastMessage - previous.LastMessage <= IdleMs;
+            if (!busy)
             {
-                // connection closed; the receive loop cleans up
+                _current = me;
+                audio.Clear();
             }
-        });
+        }
+        if (busy)
+        {
+            Log.Warn("stream refused (busy)");
+            await RejectAsync(ws, "busy");
+            return;
+        }
+        previous?.Socket.Abort();
+
         try
         {
-            ActiveDevice = device.Name;
-            _audio.Clear();
             StateChanged?.Invoke();
-            Log.Info($"streaming from {device.Name} ({ctx.Connection.RemoteIpAddress})");
-            await SendText(new { type = "ready" });
-            if (Flag(hello["listen"])) await SetListen(true);
-            var buf = new byte[64 * 1024];
-            while (ws.State == WebSocketState.Open && !me.Cancel.IsCancellationRequested)
+            Log.Info("stream started");
+            await me.ReplyAsync(new { type = "ready" });
+            if (listen) await me.SetListenAsync(true);
+            var buffer = new byte[64 * 1024 + 1];
+            using var idle = new CancellationTokenSource();
+            while (ws.State == WebSocketState.Open)
             {
-                // The phone sends audio every 20 ms and a ping every 2 s; silence means the
-                // connection is dead even if TCP has not noticed yet.
-                using var idle = CancellationTokenSource.CreateLinkedTokenSource(me.Cancel.Token);
-                idle.CancelAfter(IdleTimeout);
-                var (type, len) = await ReceiveMessageAsync(ws, buf, idle.Token);
-                me.LastMessage = DateTime.UtcNow;
-                if (type == WebSocketMessageType.Close) break;
-                if (type == WebSocketMessageType.Binary)
+                idle.CancelAfter(IdleMs);
+                var (type, size) = await ReceiveAsync(ws, buffer, idle.Token);
+                idle.CancelAfter(Timeout.Infinite);
+                if (type == WebSocketMessageType.Close)
                 {
-                    var pcm = buf.AsSpan(0, len - len % 2);
-                    _audio.Write(pcm);
-                    // A new run of audio (first frame, or after a gap): silence counts from here.
-                    if (me.LastMessage - me.LastAudio > NoAudioAfter) me.LastSound = me.LastMessage;
-                    me.LastAudio = me.LastMessage;
-                    if (pcm.IndexOfAnyExcept((byte)0) >= 0) me.LastSound = me.LastMessage;
+                    await me.CloseOutputAsync(size < 0 ? WebSocketCloseStatus.MessageTooBig : WebSocketCloseStatus.NormalClosure);
+                    break;
                 }
-                else if (type == WebSocketMessageType.Text)
+                var now = Environment.TickCount64;
+                lock (_streamGate)
                 {
-                    var m = Parse(Encoding.UTF8.GetString(buf, 0, len));
-                    var mtype = m?["type"]?.GetValue<string>();
-                    if (mtype == "ping")
+                    if (_current != me) break;
+                    me.LastMessage = now;
+                    if (type == WebSocketMessageType.Binary)
                     {
-                        CheckAudioFlow(me);
-                        await SendText(new
+                        // A partial 16-bit sample is not a microphone frame.
+                        if (size > 0 && size % 2 == 0)
                         {
-                            type = "pong", t = m!["t"]?.GetValue<double>() ?? 0,
-                            buffer_ms = Math.Round(_audio.BufferedMs, 1), audio_ok = _audio.IsReady,
-                            // How long ago the last audio frame arrived (-1: none yet on this
-                            // connection). Lets the phone notice that its pings get through
-                            // while its audio does not, and restart its sending side.
-                            rx_ms = me.LastAudio == DateTime.MinValue
-                                ? -1 : Math.Round((DateTime.UtcNow - me.LastAudio).TotalMilliseconds),
+                            me.Activity.Record(buffer.AsSpan(0, size), now);
+                            audio.Write(buffer, size);
+                        }
+                        continue;
+                    }
+                }
+                switch (Parse<Control>(buffer.AsSpan(0, size)))
+                {
+                    case { Type: "ping" } ping when double.IsFinite(ping.T ?? 0):
+                        var flow = me.Activity.At(now);
+                        if (me.Flow != flow)
+                        {
+                            lock (_streamGate) me.Flow = flow;
+                            Log.Info($"microphone: {flow}");
+                            StateChanged?.Invoke();
+                        }
+                        await me.ReplyAsync(new
+                        {
+                            type = "pong", t = ping.T ?? 0,
+                            buffer_ms = Math.Round(audio.BufferedMs, 1), audio_ok = audio.IsReady,
+                            rx_ms = me.Activity.AgeMs(now),
                         });
-                    }
-                    else if (mtype == "listen")
-                    {
-                        await SetListen(Flag(m!["on"]));
-                        if (listening) await SendText(ListenState());
-                    }
+                        break;
+                    case { Type: "listen" } change:
+                        await me.SetListenAsync(change.On == true);
+                        break;
                 }
             }
         }
-        catch (OperationCanceledException) when (!me.Cancel.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
-            Log.Info($"stream from {device.Name} idle for {IdleTimeout.TotalSeconds:0} s; closing");
+            if (Environment.TickCount64 - me.LastMessage >= IdleMs) Log.Info("stream idle, closing");
         }
-        catch (Exception e) when (e is WebSocketException or OperationCanceledException or IOException)
+        catch (Exception e) when (Disconnected(e))
         {
-            // connection dropped or replaced; the phone reconnects on its own
+            // Connection dropped or was replaced. The phone reconnects on its own.
         }
         finally
         {
-            if (listening)
-            {
-                listening = false;
-                _loopback.Frame -= OnFrame;
-                _loopback.StateChanged -= OnLoopbackState;
-                _loopback.RemoveUser();
-            }
-            frames.Writer.TryComplete();
-            var wasCurrent = false;
+            me.StopListening();
             lock (_streamGate)
             {
                 if (_current == me)
                 {
                     _current = null;
-                    wasCurrent = true;
+                    audio.Clear();
                 }
             }
-            if (wasCurrent)
-            {
-                _audio.Clear();
-                ActiveDevice = null;
-            }
-            try { ws.Abort(); } catch { }
-            Log.Info($"stream ended ({device.Name})");
+            ws.Abort();
+            Log.Info("stream ended");
             StateChanged?.Invoke();
         }
     }
 
-    private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(8);
-    private static readonly TimeSpan NoAudioAfter = TimeSpan.FromSeconds(3);
-    private static readonly TimeSpan SilentAfter = TimeSpan.FromSeconds(10);
-    private readonly object _streamGate = new();
-    private ActiveStream? _current;
-
-    /// <summary>
-    /// What the current connection carries: audio, only pings (the phone's mic is off or its
-    /// audio side stopped), or audio that is exact digital zero (the phone's mic is muted).
-    /// </summary>
-    public AudioFlow ActiveFlow => _current?.Flow ?? AudioFlow.None;
-
-    /// <summary>Called on every ping (2 s): logs and shows changes in what arrives.</summary>
-    private void CheckAudioFlow(ActiveStream me)
-    {
-        var now = DateTime.UtcNow;
-        var lastAudio = me.LastAudio > me.Started ? me.LastAudio : me.Started;
-        var flow = now - lastAudio > NoAudioAfter ? AudioFlow.PingsOnly
-            : now - me.LastSound > SilentAfter ? AudioFlow.Zeros
-            : AudioFlow.Audio;
-        if (flow == AudioFlow.Audio && me.LastAudio == DateTime.MinValue) return; // too early to tell
-        if (flow == me.Flow) return;
-        me.Flow = flow;
-        Log.Info(flow switch
-        {
-            AudioFlow.PingsOnly => $"no audio from {me.Name} for {NoAudioAfter.TotalSeconds:0} s (connection alive)",
-            AudioFlow.Zeros => $"audio from {me.Name} is digital silence for {SilentAfter.TotalSeconds:0} s",
-            _ => $"audio from {me.Name} arriving",
-        });
-        StateChanged?.Invoke();
-    }
-
-    private sealed class ActiveStream(string deviceId, string name, WebSocket ws)
-    {
-        public string DeviceId { get; } = deviceId;
-        public string Name { get; } = name;
-        public CancellationTokenSource Cancel { get; } = new();
-        public DateTime LastMessage { get; set; } = DateTime.UtcNow;
-        public DateTime Started { get; } = DateTime.UtcNow;
-        public DateTime LastAudio { get; set; } = DateTime.MinValue;
-        public DateTime LastSound { get; set; } = DateTime.UtcNow;
-        public AudioFlow Flow { get; set; } = AudioFlow.Unknown;
-
-        public void Abort()
-        {
-            try { Cancel.Cancel(); } catch { }
-            try { ws.Abort(); } catch { }
-        }
-    }
-
-    private static async Task<(WebSocketMessageType, int)> ReceiveMessageAsync(WebSocket ws, byte[] buf,
+    // Reserve the last byte to distinguish overflow from an empty final fragment at the limit.
+    private static async ValueTask<(WebSocketMessageType, int)> ReceiveAsync(WebSocket ws, byte[] buffer,
         CancellationToken token)
     {
         var total = 0;
         while (true)
         {
-            var r = await ws.ReceiveAsync(new ArraySegment<byte>(buf, total, buf.Length - total), token);
-            total += r.Count;
-            if (r.EndOfMessage || total >= buf.Length) return (r.MessageType, total);
+            var result = await ws.ReceiveAsync(buffer.AsMemory(total), token);
+            total += result.Count;
+            if (total == buffer.Length) return (WebSocketMessageType.Close, -1);
+            if (result.EndOfMessage) return (result.MessageType, total);
         }
     }
 
-    private static async Task<string?> ReceiveTextAsync(WebSocket ws, TimeSpan timeout)
-    {
-        using var cts = new CancellationTokenSource(timeout);
-        var buf = new byte[8192];
-        var total = 0;
-        try
-        {
-            while (true)
-            {
-                var r = await ws.ReceiveAsync(new ArraySegment<byte>(buf, total, buf.Length - total), cts.Token);
-                if (r.MessageType != WebSocketMessageType.Text) return null;
-                total += r.Count;
-                if (r.EndOfMessage) return Encoding.UTF8.GetString(buf, 0, total);
-                if (total >= buf.Length) return null;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            return null;
-        }
-    }
-
-    private static bool Flag(JsonNode? n)
-    {
-        try { return n?.GetValue<bool>() ?? false; } catch { return false; }
-    }
-
-    private static JsonNode? Parse(string? s)
-    {
-        if (s == null) return null;
-        try { return JsonNode.Parse(s); } catch { return null; }
-    }
-
-    private static Task SendJsonAsync(WebSocket ws, object o) =>
-        ws.SendAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(o)), WebSocketMessageType.Text, true,
-            CancellationToken.None);
+    private static Task RejectAsync(WebSocket ws, string code) =>
+        CloseAsync(ws, new { type = "error", code });
 
     private static async Task CloseAsync(WebSocket ws, object last)
     {
         try
         {
-            await SendJsonAsync(ws, last);
-            await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, null, CancellationToken.None);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            await ws.SendAsync(JsonSerializer.SerializeToUtf8Bytes(last), WebSocketMessageType.Text, true, timeout.Token);
+            await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, null, timeout.Token);
         }
-        catch
+        catch (Exception e) when (Disconnected(e))
         {
-            // ignore
+            // The peer disconnected or did not acknowledge the close.
         }
     }
 
     public async ValueTask DisposeAsync()
     {
+        WebSocket? socket;
+        lock (_streamGate) socket = _current?.Socket;
+        socket?.Abort();
         if (_app != null)
         {
-            await _app.StopAsync();
-            await _app.DisposeAsync();
+            await _app.StopAsync().ConfigureAwait(false);
+            await _app.DisposeAsync().ConfigureAwait(false);
         }
         _loopback.Dispose();
     }
 }
 
-internal enum AudioFlow { None, Unknown, Audio, PingsOnly, Zeros }
+internal enum AudioFlow { Unknown, Audio, PingsOnly, Zeros }
+
+/// <summary>Monotonic milliseconds on one connection. Pings never reset the microphone clock.</summary>
+internal sealed class AudioActivity(long started)
+{
+    private const int GapMs = 3000;
+    private const int SilenceMs = 10000;
+    private long? _lastAudio;
+    private long _lastSound;
+
+    public long AgeMs(long now) => _lastAudio is long last ? now - last : -1;
+
+    public void Record(ReadOnlySpan<byte> pcm, long now)
+    {
+        if (_lastAudio == null || AgeMs(now) > GapMs || pcm.IndexOfAnyExcept((byte)0) >= 0)
+            _lastSound = now;
+        _lastAudio = now;
+    }
+
+    public AudioFlow At(long now)
+    {
+        if (now - (_lastAudio ?? started) > GapMs) return AudioFlow.PingsOnly;
+        if (_lastAudio == null) return AudioFlow.Unknown;
+        return now - _lastSound > SilenceMs ? AudioFlow.Zeros : AudioFlow.Audio;
+    }
+}

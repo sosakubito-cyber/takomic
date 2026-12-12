@@ -18,8 +18,7 @@ internal sealed class AudioSink : IDisposable
     private BufferedWaveProvider? _buffer;
     private bool _warnedMissing;
 
-    public string? DeviceName { get; private set; }
-    public bool IsReady => _out != null && _out.PlaybackState == PlaybackState.Playing;
+    public bool IsReady => _out?.PlaybackState == PlaybackState.Playing;
 
     public event Action? StateChanged;
 
@@ -49,22 +48,15 @@ internal sealed class AudioSink : IDisposable
                     return;
                 }
                 _warnedMissing = false;
-                _buffer = new BufferedWaveProvider(Format)
-                {
-                    BufferDuration = TimeSpan.FromSeconds(2),
-                    DiscardOnBufferOverflow = true,
-                    ReadFully = true, // emit silence when empty, keeping the stream alive
-                };
                 _out = new WasapiOut(device, AudioClientShareMode.Shared, true, 20);
                 _out.PlaybackStopped += (_, e) =>
                 {
                     Log.Warn($"audio output stopped: {e.Exception?.Message ?? "no error"}");
                     StateChanged?.Invoke();
                 };
-                _out.Init(_buffer);
+                _out.Init(CreateBuffer());
                 _out.Play();
-                DeviceName = device.FriendlyName;
-                Log.Info($"audio output -> {DeviceName}");
+                Log.Info($"audio output -> {device.FriendlyName}");
             }
             catch (Exception e)
             {
@@ -77,7 +69,14 @@ internal sealed class AudioSink : IDisposable
 
     public bool CableMissing => _warnedMissing;
 
-    public void Write(ReadOnlySpan<byte> pcm)
+    internal BufferedWaveProvider CreateBuffer() => _buffer = new BufferedWaveProvider(Format)
+    {
+        BufferDuration = TimeSpan.FromSeconds(2),
+        DiscardOnBufferOverflow = true,
+        ReadFully = true, // emit silence when empty, keeping the stream alive
+    };
+
+    public void Write(byte[] pcm, int count)
     {
         var buf = _buffer;
         if (buf == null)
@@ -89,8 +88,8 @@ internal sealed class AudioSink : IDisposable
         {
             buf.ClearBuffer();
         }
-        var arr = pcm.ToArray();
-        buf.AddSamples(arr, 0, arr.Length);
+        // NAudio copies the samples into its circular buffer before returning.
+        buf.AddSamples(pcm, 0, count);
     }
 
     public double BufferedMs => _buffer?.BufferedDuration.TotalMilliseconds ?? 0;
@@ -103,7 +102,6 @@ internal sealed class AudioSink : IDisposable
         try { _out?.Dispose(); } catch { }
         _out = null;
         _buffer = null;
-        DeviceName = null;
     }
 
     public void Dispose()

@@ -12,14 +12,14 @@ namespace Takomic.Host;
 /// </summary>
 internal sealed class LoopbackSource : IDisposable, IMMNotificationClient
 {
-    public const int SampleRate = 48000;
-    public const int Channels = 2;
-    public const int FrameBytes = SampleRate / 50 * Channels * 2;   // 20 ms = 3840 bytes
+    private const int SampleRate = AudioSink.SampleRate;
+    private const int Channels = 2;
+    private const int FrameBytes = SampleRate / 50 * Channels * 2;   // 20 ms = 3840 bytes
 
     /// <summary>A 20 ms frame. Raised on the capture thread: handlers must not block.</summary>
     public event Action<byte[]>? Frame;
 
-    /// <summary>Raised when capture starts, stops or fails (Problem tells why).</summary>
+    /// <summary>Capture changed after a device switch or retry.</summary>
     public event Action? StateChanged;
 
     public string? DeviceName { get; private set; }
@@ -33,7 +33,7 @@ internal sealed class LoopbackSource : IDisposable, IMMNotificationClient
     private WasapiLoopbackCapture? _capture;
     private BufferedWaveProvider? _buffer;
     private ISampleProvider? _chain;
-    private float[] _floats = new float[SampleRate];
+    private readonly float[] _floats = new float[SampleRate];
     private readonly byte[] _frame = new byte[FrameBytes];
     private int _frameFill;
 
@@ -43,7 +43,6 @@ internal sealed class LoopbackSource : IDisposable, IMMNotificationClient
         {
             if (_users++ == 0) StartLocked();
         }
-        StateChanged?.Invoke();
     }
 
     public void RemoveUser()
@@ -52,7 +51,6 @@ internal sealed class LoopbackSource : IDisposable, IMMNotificationClient
         {
             if (_users > 0 && --_users == 0) StopLocked();
         }
-        StateChanged?.Invoke();
     }
 
     private void StartLocked()

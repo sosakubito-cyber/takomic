@@ -51,8 +51,8 @@ internal static class L
         // main window (0.2.6)
         ["Takomic を開く"] = "Open Takomic",
         ["スマホを Windows のマイクにする"] = "Use your phone as a Windows microphone",
-        ["スマホの Takomic アプリでたこ焼きをタップすると、声が届きはじめます。"] =
-            "Tap the takoyaki in the Takomic app on your phone to start sending your voice.",
+        ["スマホの Takomic でたこ焼きを長押しすると、マイクがオンになります。"] =
+            "Press and hold the takoyaki in Takomic on your phone to turn on the mic.",
         ["まずスマホをつなぎます。下の QR コードをスマホで読み取ってください。"] =
             "First, connect your phone: scan the QR code below with it.",
         ["スマホの声を「CABLE Output」へ流しています。"] = "Your phone's voice is going to \"CABLE Output\".",
@@ -82,7 +82,6 @@ internal static class L
         ["タスク バーの設定を開く"] = "Open taskbar settings",
         ["わかりました"] = "Got it",
         // pairing window
-        ["Takomic — スマホをつなぐ"] = "Takomic — Connect a phone",
         ["スマホの Takomic アプリで「PC を追加」を押し、\nこの QR コードを読み取ってください。\nスマホと PC は同じ Wi-Fi につないでおきます。"] =
             "In the Takomic app on your phone, tap \"Add a PC\"\nand scan this QR code.\nKeep the phone and the PC on the same Wi-Fi.",
         ["新しい QR コードにする"] = "New QR code",

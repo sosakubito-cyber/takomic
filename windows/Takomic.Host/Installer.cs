@@ -30,13 +30,15 @@ internal static class Installer
             StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Stops other running copies of the installed exe (never other installs).</summary>
-    public static void StopInstalledInstances()
+    public static void StopInstalledInstances() => StopInstances(InstalledExe);
+
+    private static void StopInstances(string exe)
     {
-        foreach (var p in Process.GetProcessesByName("Takomic").Where(p => p.Id != Environment.ProcessId))
+        foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
         {
             try
             {
-                if (string.Equals(p.MainModule?.FileName, InstalledExe, StringComparison.OrdinalIgnoreCase))
+                if (p.Id != Environment.ProcessId && string.Equals(p.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase))
                 {
                     p.Kill();
                     p.WaitForExit(3000);
@@ -46,6 +48,7 @@ internal static class Installer
             {
                 // access denied / already exited
             }
+            finally { p.Dispose(); }
         }
     }
 
@@ -69,9 +72,9 @@ internal static class Installer
         var silent = Environment.GetCommandLineArgs().Contains("--install"); // e.g. winget / updates
         var r = silent ? DialogResult.OK : MessageBox.Show(
             upgrading
-                ? "Takomic を新しい版に更新します。よろしいですか？\n（つないだスマホの登録はそのまま残ります）"
-                : "Takomic をこの PC に入れます。\n\n・管理者の権限は不要です\n・スタートメニューに追加し、Windows の起動時に自動で開始します\n・いつでも「設定 → アプリ」から削除できます",
-            "Takomic のインストール", MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
+                ? L.T("Takomic を新しい版に更新します。よろしいですか？\n（つないだスマホの登録はそのまま残ります）")
+                : L.T("Takomic をこの PC に入れます。\n\n・管理者の権限は不要です\n・スタートメニューに追加し、Windows の起動時に自動で開始します\n・いつでも「設定 → アプリ」から削除できます"),
+            L.T("Takomic のインストール"), MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
         if (r != DialogResult.OK)
         {
             return true;
@@ -184,22 +187,7 @@ internal static class Installer
     {
         var oldName = Paths.Profile == null ? "Koemic" : $"Koemic-{Paths.Profile}";
         var oldDir = Path.Combine(Path.GetDirectoryName(InstallDir)!, oldName);
-        var oldExe = Path.Combine(oldDir, "Koemic.exe");
-        foreach (var p in Process.GetProcessesByName("Koemic"))
-        {
-            try
-            {
-                if (string.Equals(p.MainModule?.FileName, oldExe, StringComparison.OrdinalIgnoreCase))
-                {
-                    p.Kill();
-                    p.WaitForExit(3000);
-                }
-            }
-            catch
-            {
-                // access denied / already exited
-            }
-        }
+        StopInstances(Path.Combine(oldDir, "Koemic.exe"));
         try
         {
             using (var run = Registry.CurrentUser.OpenSubKey(RunKey, true))
@@ -232,7 +220,7 @@ internal static class Installer
         sc.TargetPath = target;
         sc.WorkingDirectory = Path.GetDirectoryName(target);
         sc.IconLocation = target + ",0";
-        sc.Description = "Takomic — スマホを Windows のマイクにする";
+        sc.Description = L.T("Takomic — スマホを Windows のマイクにする");
         sc.Save();
     }
 

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Microsoft.Win32;
 
 namespace Takomic.Host;
 
@@ -24,7 +23,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly System.Windows.Forms.Timer _steam = new() { Interval = 250 }; // 4 fps
     private int _steamFrame;
     private MainForm? _main;
-    private bool _showWhenReady;
+    private bool? _pendingShowQr;
     private DevicesForm? _devicesForm;
 
     public TrayApp(bool atSignIn)
@@ -33,10 +32,15 @@ internal sealed class TrayApp : ApplicationContext
         _atSignIn = atSignIn;
         _trayIdle = LoadTrayIcon("tray_idle.ico");
         _traySteam = Enumerable.Range(0, 4).Select(i => LoadTrayIcon($"tray_steam{i}.ico")).ToArray();
-        _steam.Tick += (_, _) => _tray!.Icon = _traySteam[_steamFrame++ % _traySteam.Length];
+        _steam.Tick += (_, _) =>
+        {
+            _steamFrame = (_steamFrame + 1) % _traySteam.Length;
+            _tray!.Icon = _traySteam[_steamFrame];
+            if (_main is { Visible: true }) _main.SetSteamFrame(_steamFrame);
+        };
         _identity = HostIdentity.LoadOrCreate();
         _store = new PairingStore();
-        _server = new StreamServer(_identity, _store, _audio);
+        _server = new StreamServer(_audio);
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(_statusItem);
@@ -47,10 +51,10 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add(L.T("スマホをつなぐ（QR コードを表示）"), null, (_, _) => ShowMain(qr: true));
         menu.Items.Add(L.T("つないだスマホ…"), null, (_, _) => ShowDevices());
         menu.Items.Add(new ToolStripSeparator());
-        _autostartItem.Checked = IsAutostart();
-        _autostartItem.CheckedChanged += (_, _) => SetAutostart(_autostartItem.Checked);
+        _autostartItem.Checked = Autostart.IsEnabled();
+        _autostartItem.CheckedChanged += (_, _) => Autostart.Set(_autostartItem.Checked, Environment.ProcessPath!);
         menu.Items.Add(_autostartItem);
-        menu.Items.Add(L.T("記録（ログ）を開く"), null, (_, _) => OpenLog());
+        menu.Items.Add(L.T("記録（ログ）を開く"), null, (_, _) => OpenUrl(Paths.LogFile));
         menu.Items.Add(L.T("VB-CABLE を入れる…"), null, async (_, _) => await InstallCableAsync());
         menu.Items.Add(L.T("既定のスピーカーを元に戻す"), null, (_, _) => RestoreSpeaker());
         menu.Items.Add(L.T("VB-CABLE について（www.vb-cable.com・寄付）"), null, (_, _) => OpenUrl("https://vb-cable.com/"));
@@ -78,7 +82,7 @@ internal sealed class TrayApp : ApplicationContext
         _audio.Ensure();
         try
         {
-            await _server.StartAsync();
+            await _server.StartAsync(_identity, _store);
             if (Paths.Profile == null)
             {
                 _mdns.Register(_store.HostId, _server.Port);
@@ -91,10 +95,9 @@ internal sealed class TrayApp : ApplicationContext
         }
         _watchdog.Start();
         UpdateStatus();
-        _main?.PortReady();
-        if (_showWhenReady)
+        if (_pendingShowQr is bool qr)
         {
-            ShowMain();
+            ShowMain(qr);
         }
         if (!VbCableSetup.IsInstalled())
         {
@@ -106,7 +109,7 @@ internal sealed class TrayApp : ApplicationContext
                 L.T("Windows の既定のスピーカーが「CABLE Input」になっています。このままだと PC の音が聞こえず、マイクに混ざります。") +
                 L.T("「設定 → システム → サウンド → 出力」でいつものスピーカーを選んでください。"), ToolTipIcon.Warning);
         }
-        if (!_atSignIn || _store.Devices.Count == 0)
+        if (!_atSignIn || _store.DeviceCount == 0)
         {
             // Started from the Start menu or desktop: open the window. At sign-in stay in the tray,
             // except on first run (no phone yet), which goes straight to pairing.
@@ -132,61 +135,41 @@ internal sealed class TrayApp : ApplicationContext
     /// <summary>Called when the user starts Takomic again while it is already running.</summary>
     public void BringToFront() => Post(() => ShowMain());
 
+    internal static (StatusKind Kind, string Text) Status(bool missing, bool ready, string? phone, AudioFlow flow)
+    {
+        if (missing) return (StatusKind.Problem, L.T("VB-CABLE が見つかりません"));
+        if (!ready) return (StatusKind.Problem, L.T("音声の出力を準備中…"));
+        if (phone == null) return (StatusKind.Waiting, L.T("待機中（スマホからの接続を待っています）"));
+        return flow switch
+        {
+            AudioFlow.PingsOnly => (StatusKind.Connected, L.F("接続中（マイクの音は届いていません）：{0}", phone)),
+            AudioFlow.Zeros => (StatusKind.Connected, L.F("接続中（無音が届いています）：{0}", phone)),
+            // Show steam from the first frame, even before the first ping.
+            AudioFlow.Unknown or AudioFlow.Audio => (StatusKind.Receiving, L.F("受信中：{0}", phone)),
+            _ => throw new ArgumentOutOfRangeException(nameof(flow)),
+        };
+    }
+
     private void UpdateStatus()
     {
-        string text;
-        StatusKind kind;
-        var dev = _server.ActiveDevice;
-        if (_audio.CableMissing)
-        {
-            text = L.T("VB-CABLE が見つかりません");
-            kind = StatusKind.Problem;
-        }
-        else if (!_audio.IsReady)
-        {
-            text = L.T("音声の出力を準備中…");
-            kind = StatusKind.Problem;
-        }
-        else if (dev != null)
-        {
-            (text, kind) = _server.ActiveFlow switch
-            {
-                AudioFlow.PingsOnly => (L.F("接続中（マイクの音は届いていません）：{0}", dev), StatusKind.Connected),
-                AudioFlow.Zeros => (L.F("接続中（無音が届いています）：{0}", dev), StatusKind.Connected),
-                // Audio, or the first ~2 s before the first check (shown as receiving, as before 0.2.6)
-                _ => (L.F("受信中：{0}", dev), StatusKind.Receiving),
-            };
-        }
-        else
-        {
-            text = L.T("待機中（スマホからの接続を待っています）");
-            kind = StatusKind.Waiting;
-        }
+        var (phone, flow) = _server.Active;
+        var (kind, text) = Status(_audio.CableMissing, _audio.IsReady, phone, flow);
         _statusItem.Text = text;
-        _tray.Text = ("Takomic — " + text)[..Math.Min(63, ("Takomic — " + text).Length)];
-        if (kind == StatusKind.Receiving)
+        var tip = "Takomic — " + text;
+        _tray.Text = tip[..Math.Min(63, tip.Length)];
+        var receiving = kind == StatusKind.Receiving;
+        if (_steam.Enabled != receiving)
         {
-            if (!_steam.Enabled)
-            {
-                _steamFrame = 0;
-                _tray.Icon = _traySteam[_steamFrame++];
-                _steam.Start(); // steam rises while the phone's sound arrives
+            _steamFrame = 0;
+            _tray.Icon = receiving ? _traySteam[0] : _trayIdle;
+            _steam.Enabled = receiving;
 #if DEBUG
-                Log.Info("tray: steam on");
-#endif
-            }
-        }
-        else if (_steam.Enabled || _tray.Icon != _trayIdle)
-        {
-            _steam.Stop();
-            _tray.Icon = _trayIdle;
-#if DEBUG
-            Log.Info("tray: steam off");
+            Log.Info(receiving ? "tray: steam on" : "tray: steam off");
 #endif
         }
         if (_main is { IsDisposed: false })
         {
-            _main.SetStatus(kind, text, dev);
+            _main.SetStatus(kind, text, _steamFrame);
             _main.SetAudioSetup(_audio.CableMissing, _main.Visible && AudioDefaults.IsCableInputDefaultOutput());
 #if DEBUG
             // Tests: TAKOMIC_SNAPSHOT_DIR saves the live window after each status change.
@@ -208,13 +191,13 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (_server.Port == 0)
         {
-            _showWhenReady = true; // still starting: open once the server listens
+            _pendingShowQr = qr || _pendingShowQr == true; // still starting: open once the server listens
             return;
         }
-        _showWhenReady = false;
+        _pendingShowQr = null;
         if (_main is not { IsDisposed: false })
         {
-            _main = new MainForm(_store, _identity, () => _server.Port,
+            _main = new MainForm(_store, _identity.Fingerprint, _server.Port,
                 () => _ = InstallCableAsync(), ShowDevices, RestoreSpeaker);
             _main.Activated += (_, _) => UpdateStatus();
         }
@@ -249,13 +232,7 @@ internal sealed class TrayApp : ApplicationContext
         _devicesForm.Show();
     }
 
-    private static bool IsAutostart() => Autostart.IsEnabled();
-
-    private static void SetAutostart(bool on) => Autostart.Set(on, Environment.ProcessPath!);
-
-    private static void OpenLog() => OpenUrl(Paths.LogFile);
-
-    private static void OpenUrl(string target)
+    internal static void OpenUrl(string target)
     {
         try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); } catch { }
     }

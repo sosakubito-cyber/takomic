@@ -10,8 +10,8 @@ namespace Takomic.Host;
 internal sealed class PairPanel : FlowLayoutPanel
 {
     private readonly PairingStore _store;
-    private readonly HostIdentity _identity;
-    private readonly Func<int> _port;
+    private readonly string _fingerprint;
+    private readonly int _port;
     private readonly PictureBox _qr = new()
     {
         SizeMode = PictureBoxSizeMode.Zoom,
@@ -28,10 +28,10 @@ internal sealed class PairPanel : FlowLayoutPanel
     public static string? PreviewUri { get; set; }
 #endif
 
-    public PairPanel(PairingStore store, HostIdentity identity, Func<int> port, int qrSide)
+    public PairPanel(PairingStore store, string fingerprint, int port, int qrSide)
     {
         _store = store;
-        _identity = identity;
+        _fingerprint = fingerprint;
         _port = port;
         FlowDirection = FlowDirection.TopDown;
         WrapContents = false;
@@ -47,14 +47,18 @@ internal sealed class PairPanel : FlowLayoutPanel
         Controls.Add(_countdown);
         Controls.Add(regen);
         _timer.Tick += (_, _) => UpdateCountdown();
-        Disposed += (_, _) => Stop();
+        Disposed += (_, _) =>
+        {
+            Stop();
+            _timer.Dispose();
+            _qr.Image?.Dispose();
+        };
     }
 
-    public bool Running => _token != null;
+    public bool Running => _timer.Enabled;
 
     public void Start()
     {
-        if (_port() == 0) return; // server not listening yet; the window calls again when it is
         Regenerate();
         _timer.Start();
     }
@@ -69,31 +73,37 @@ internal sealed class PairPanel : FlowLayoutPanel
     private void Regenerate()
     {
         _store.CancelToken(_token);
-        _token = _store.NewToken(out _expires);
-        var uri = PairUri(_store, _identity, _port(), _token);
 #if DEBUG
-        if (PreviewUri != null)
+        if (PreviewUri is { } preview)
         {
-            _store.CancelToken(_token);
-            uri = PreviewUri;
-        }
-        else
-        {
-            // Debug builds only: lets tests/fake_phone.py pair without a camera.
-            File.WriteAllText(Path.Combine(Paths.LogDir, "pair-uri.debug.txt"), uri);
+            _expires = DateTime.UtcNow.AddMinutes(5);
+            ShowQr(preview);
+            return;
         }
 #endif
+        _token = _store.NewToken(out _expires);
+        var uri = PairUri(_store, _fingerprint, _port, _token);
+#if DEBUG
+        // Debug builds only: lets tests/fake_phone.py pair without a camera.
+        File.WriteAllText(Path.Combine(Paths.LogDir, "pair-uri.debug.txt"), uri);
+#endif
+        ShowQr(uri);
+    }
+
+    private void ShowQr(string uri)
+    {
         using var gen = new QRCodeGenerator();
         using var data = gen.CreateQrCode(uri, QRCodeGenerator.ECCLevel.M);
         using var png = new PngByteQRCode(data);
         using var ms = new MemoryStream(png.GetGraphic(12));
+        using var image = Image.FromStream(ms);
         _qr.Image?.Dispose();
-        _qr.Image = Image.FromStream(ms);
+        _qr.Image = new Bitmap(image);
         UpdateCountdown();
     }
 
     /// <summary>The `takomic://pair` URL in a pairing QR code (docs/protocol.md §3).</summary>
-    public static string PairUri(PairingStore store, HostIdentity identity, int port, string token)
+    public static string PairUri(PairingStore store, string fingerprint, int port, string token)
     {
         var hosts = string.Join(",", StreamServer.LocalAddresses());
         return "takomic://pair?v=1" +
@@ -101,7 +111,7 @@ internal sealed class PairPanel : FlowLayoutPanel
                $"&n={Uri.EscapeDataString(Environment.MachineName)}" +
                $"&h={Uri.EscapeDataString(hosts)}" +
                $"&p={port}" +
-               $"&fp={identity.Fingerprint}" +
+               $"&fp={fingerprint}" +
                $"&t={token}";
     }
 

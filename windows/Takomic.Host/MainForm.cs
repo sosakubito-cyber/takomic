@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.Win32;
 
 namespace Takomic.Host;
@@ -13,7 +12,6 @@ internal enum StatusKind { Waiting, Connected, Receiving, Problem }
 internal sealed class MainForm : Form
 {
     private readonly PairingStore _store;
-    private readonly Func<int> _port;
     private readonly Action _installCable;
     private readonly Action _showDevices;
     private readonly Action _restoreSpeaker;
@@ -21,8 +19,6 @@ internal sealed class MainForm : Form
     private readonly PictureBox _logo = new() { SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(0, 0, 12, 0) };
     private readonly Image _logoIdle;
     private readonly Image[] _logoSteam;
-    private readonly System.Windows.Forms.Timer _steam = new() { Interval = 250 };
-    private int _frame;
 
     private readonly StatusDot _dot = new();
     private readonly Label _statusText = Theme.Text("", 11.5f, null, FontStyle.Bold);
@@ -43,16 +39,13 @@ internal sealed class MainForm : Form
     private bool _cableIsDefaultOutput;
 
 #if DEBUG
-    /// <summary>Debug builds only (previews): phone names to show instead of the paired ones.</summary>
-    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public string[]? PreviewDevices { get; set; }
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public bool? PreviewTip { get; set; }
 #endif
 
-    public MainForm(PairingStore store, HostIdentity identity, Func<int> port,
+    public MainForm(PairingStore store, string fingerprint, int port,
         Action installCable, Action showDevices, Action restoreSpeaker)
     {
         _store = store;
-        _port = port;
         _installCable = installCable;
         _showDevices = showDevices;
         _restoreSpeaker = restoreSpeaker;
@@ -81,9 +74,8 @@ internal sealed class MainForm : Form
         _logoSteam = Enumerable.Range(0, 4).Select(i => TrayApp.LoadImage($"header_steam{i}.png")).ToArray();
         _logo.Image = _logoIdle;
         _logo.Size = new Size(S(60), S(60));
-        _steam.Tick += (_, _) => _logo.Image = _logoSteam[_frame++ % _logoSteam.Length];
 
-        _pairPanel = new PairPanel(store, identity, port, S(232));
+        _pairPanel = new PairPanel(store, fingerprint, port, S(232));
 
         var root = new FlowLayoutPanel
         {
@@ -126,7 +118,13 @@ internal sealed class MainForm : Form
                 Hide();
             }
         };
-        FormClosed += (_, _) => _store.Changed -= OnStoreChanged;
+        Disposed += (_, _) =>
+        {
+            _store.Changed -= OnStoreChanged;
+            _pairPanel.Dispose(); // not a child when the list of paired phones is showing
+            _logoIdle.Dispose();
+            foreach (var frame in _logoSteam) frame.Dispose();
+        };
         KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) Hide(); };
         VisibleChanged += (_, _) =>
         {
@@ -171,47 +169,29 @@ internal sealed class MainForm : Form
         RebuildPair();
     }
 
-    /// <summary>The server is listening now: a QR code can be made.</summary>
-    public void PortReady()
-    {
-        if (Visible) RebuildPair();
-    }
+    public void SetSteamFrame(int frame) => _logo.Image = _logoSteam[frame];
 
-    public void SetStatus(StatusKind kind, string text, string? device)
+    public void SetStatus(StatusKind kind, string text, int steamFrame = 0)
     {
         _kind = kind;
         _dot.Color = kind switch
         {
-            StatusKind.Receiving => Theme.Vermilion,
+            StatusKind.Receiving or StatusKind.Problem => Theme.Vermilion,
             StatusKind.Connected => Theme.Gold,
-            StatusKind.Problem => Theme.Vermilion,
             _ => Theme.Idle,
         };
         _dot.Hollow = kind == StatusKind.Problem;
         _statusText.Text = text;
         _statusDetail.Text = kind switch
         {
-            StatusKind.Waiting when DeviceNames().Count > 0 =>
-                L.T("スマホの Takomic アプリでたこ焼きをタップすると、声が届きはじめます。"),
+            StatusKind.Waiting when _store.DeviceCount > 0 =>
+                L.T("スマホの Takomic でたこ焼きを長押しすると、マイクがオンになります。"),
             StatusKind.Waiting => L.T("まずスマホをつなぎます。下の QR コードをスマホで読み取ってください。"),
             StatusKind.Receiving => L.T("スマホの声を「CABLE Output」へ流しています。"),
             _ => "",
         };
         _statusDetail.Visible = _statusDetail.Text.Length > 0;
-        if (kind == StatusKind.Receiving)
-        {
-            if (!_steam.Enabled)
-            {
-                _frame = 0;
-                _logo.Image = _logoSteam[_frame++];
-                _steam.Start();
-            }
-        }
-        else
-        {
-            _steam.Stop();
-            _logo.Image = _logoIdle;
-        }
+        _logo.Image = kind == StatusKind.Receiving ? _logoSteam[steamFrame] : _logoIdle;
     }
 
     public void SetAudioSetup(bool cableMissing, bool cableIsDefaultOutput)
@@ -226,22 +206,10 @@ internal sealed class MainForm : Form
 
     private Control Header()
     {
-        var row = new FlowLayoutPanel
-        {
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
-            AutoSize = true,
-            Margin = new Padding(0, 0, 0, S(12)),
-            BackColor = Theme.Indigo,
-        };
-        var titles = new FlowLayoutPanel
-        {
-            FlowDirection = FlowDirection.TopDown,
-            WrapContents = false,
-            AutoSize = true,
-            Margin = new Padding(0, S(4), 0, 0),
-            BackColor = Theme.Indigo,
-        };
+        var row = Column(FlowDirection.LeftToRight);
+        row.Margin = new Padding(0, 0, 0, S(12));
+        var titles = Column(FlowDirection.TopDown);
+        titles.Margin = new Padding(0, S(4), 0, 0);
         var title = new Label
         {
             Text = "Takomic",
@@ -270,24 +238,12 @@ internal sealed class MainForm : Form
     private Control StatusCard()
     {
         var card = new CardPanel { MinimumSize = new Size(_fullWidth, 0), MaximumSize = new Size(_fullWidth, 0) };
-        var row = new FlowLayoutPanel
-        {
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
-            AutoSize = true,
-            Margin = Padding.Empty,
-            BackColor = Theme.Card,
-        };
+        var row = Column(FlowDirection.LeftToRight);
+        row.BackColor = Theme.Card;
         _dot.Size = new Size(S(14), S(14));
         _dot.Margin = new Padding(0, S(6), S(10), 0);
-        var col = new FlowLayoutPanel
-        {
-            FlowDirection = FlowDirection.TopDown,
-            WrapContents = false,
-            AutoSize = true,
-            Margin = Padding.Empty,
-            BackColor = Theme.Card,
-        };
+        var col = Column(FlowDirection.TopDown);
+        col.BackColor = Theme.Card;
         _statusText.MaximumSize = new Size(_fullWidth - S(36) - S(28), 0);
         _statusDetail.MaximumSize = new Size(_fullWidth - S(36) - S(28), 0);
         col.Controls.Add(_statusText);
@@ -324,25 +280,17 @@ internal sealed class MainForm : Form
         BackColor = Theme.Card,
     };
 
-    private IReadOnlyList<string> DeviceNames()
-    {
-#if DEBUG
-        if (PreviewDevices != null) return PreviewDevices;
-#endif
-        return _store.Devices.OrderByDescending(d => d.PairedAt).Select(d => d.Name).ToList();
-    }
-
     private void OnStoreChanged()
     {
         if (!IsHandleCreated) return;
         BeginInvoke(() =>
         {
-            if (_store.Devices.Count > _lastDeviceCount)
+            if (_store.DeviceCount > _lastDeviceCount)
             {
                 _qrRequested = false; // a phone just paired with the QR code: done
             }
             RebuildPair();
-            SetStatus(_kind, _statusText.Text, null);
+            if (_kind == StatusKind.Waiting) SetStatus(_kind, _statusText.Text);
         });
     }
 
@@ -356,25 +304,24 @@ internal sealed class MainForm : Form
 
     private void RebuildPair()
     {
-        var names = DeviceNames();
-        _lastDeviceCount = _store.Devices.Count;
-        var showQr = names.Count == 0 || _qrRequested;
+        var devices = _store.Devices;
+        _lastDeviceCount = devices.Count;
+        var showQr = devices.Count == 0 || _qrRequested;
         SuspendLayout();
         _pairCard.SuspendLayout();
         ClearCard(_pairCard);
         if (showQr)
         {
-            _pairCard.Controls.Add(CardHeading(names.Count == 0 ? L.T("スマホをつなぐ") : L.T("もう一台つなぐ")));
+            _pairCard.Controls.Add(CardHeading(devices.Count == 0 ? L.T("スマホをつなぐ") : L.T("もう一台つなぐ")));
             _pairCard.Controls.Add(Wrapped(
                 L.T("スマホの Takomic アプリで「PC を追加」を押し、\nこの QR コードを読み取ってください。\nスマホと PC は同じ Wi-Fi につないでおきます。")));
             _pairCard.Controls.Add(_pairPanel);
-            if (names.Count > 0)
+            if (devices.Count > 0)
             {
                 var back = Theme.Link(L.T("QR コードを閉じる"));
                 back.LinkClicked += (_, _) =>
                 {
                     _qrRequested = false;
-                    _pairPanel.Stop();
                     RebuildPair();
                 };
                 _pairCard.Controls.Add(back);
@@ -385,8 +332,8 @@ internal sealed class MainForm : Form
         {
             _pairPanel.Stop();
             _pairCard.Controls.Add(CardHeading(L.T("つないだスマホ")));
-            var shown = string.Join(L.T("、"), names.Take(3));
-            if (names.Count > 3) shown += L.F("　ほか {0} 台", names.Count - 3);
+            var shown = string.Join(L.T("、"), devices.Take(3).Select(d => d.Name));
+            if (devices.Count > 3) shown += L.F("　ほか {0} 台", devices.Count - 3);
             _pairCard.Controls.Add(Wrapped(shown, 10.5f, Theme.Gold));
             var buttons = ButtonRow();
             var more = Theme.Button(L.T("もう一台つなぐ（QR コードを表示）"), primary: true);
@@ -426,7 +373,7 @@ internal sealed class MainForm : Form
             _setupCard.Controls.Add(device);
             _setupCard.Controls.Add(Wrapped(L.T("どのアプリでも使う既定のマイクにするには、Windows のサウンド設定の「入力」で選びます。"), 9.5f, Theme.KinariDim));
             var sound = Theme.Button(L.T("Windows のサウンド設定を開く"), primary: false);
-            sound.Click += (_, _) => Open("ms-settings:sound");
+            sound.Click += (_, _) => TrayApp.OpenUrl("ms-settings:sound");
             buttons.Controls.Add(sound);
             if (_cableIsDefaultOutput)
             {
@@ -449,10 +396,11 @@ internal sealed class MainForm : Form
 
     private void RebuildTip()
     {
-        var show = !File.Exists(TipDismissedFile) && !TrayIconPromoted();
+        var show =
 #if DEBUG
-        if (PreviewTip is { } forced) show = forced;
+            PreviewTip ??
 #endif
+            (!File.Exists(TipDismissedFile) && !TrayIconPromoted());
         _tipCard.Visible = show;
         if (!show || _tipCard.Controls.Count > 0) return;
         _tipCard.SuspendLayout();
@@ -462,7 +410,7 @@ internal sealed class MainForm : Form
         _tipCard.Controls.Add(Wrapped(L.T("音を受け取っている間は、たこ焼きから湯気が出ます。左クリックでこの画面、右クリックでメニューが開きます。"), 9.5f, Theme.KinariDim));
         var buttons = ButtonRow();
         var settings = Theme.Button(L.T("タスク バーの設定を開く"), primary: false);
-        settings.Click += (_, _) => Open("ms-settings:taskbar");
+        settings.Click += (_, _) => TrayApp.OpenUrl("ms-settings:taskbar");
         var ok = Theme.Button(L.T("わかりました"), primary: true);
         ok.Click += (_, _) =>
         {
@@ -501,11 +449,6 @@ internal sealed class MainForm : Form
             // not Windows 11, or the key is not readable: show the tip
         }
         return false;
-    }
-
-    private static void Open(string target)
-    {
-        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); } catch { }
     }
 
     /// <summary>A small round status light.</summary>

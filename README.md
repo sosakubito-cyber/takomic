@@ -83,8 +83,9 @@ More help: [support page](https://sosakubito-cyber.github.io/takomic/support/) Â
 |---|---|---|
 | Windows host (C#, .NET 10, WinForms) | `windows/Takomic.Host` | `dotnet publish windows/Takomic.Host -c Release -r win-x64 --self-contained -p:PublishSingleFile=true` |
 | iOS app (Swift, SwiftUI, SceneKit) | `ios` | `cd ios && xcodegen generate && open iPhoneMic.xcodeproj` |
+| Checks without a phone | Repository root | On Windows, run `dotnet run --project tests/WindowsChecks -c Release` for audio flow, silence, reconnection and timeouts, and `python tests/check_windows_strings.py` for translations. |
 | Protocol tests | `tests/fake_phone.py` | acts as a phone against a running host (pair, stream, takeover, wrong pin, wrong secret, audio flow) |
-| Takoyaki model and icon | `tools/` | Blender 4.5: `tools/blender_takoyaki.py`, then `tools/export_takoyaki_model.py` and `tools/compose_takoyaki.py` |
+| Takoyaki model and icon | `tools/` | Blender 4.5: `tools/blender_takoyaki.py`, then `tools/export_takoyaki_model.py` for the model. For app icons, run `tools/compose_takoyaki.py` then `tools/export_takoyaki_assets.py` on the renders in `design/blender2`. Use `tools/make_tray_icons.py` for the tray. |
 | Web pages | `pages/` | GitHub Pages, published by `.github/workflows/pages.yml` on push |
 
 `legacy/` holds the first prototype (Safari + Tailscale + Python) and is no longer maintained. GitHub Actions builds the Windows exe on every push to `windows/`.

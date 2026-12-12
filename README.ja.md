@@ -83,8 +83,9 @@ Windows には、アプリが自分でマイクを追加するための公開さ
 |---|---|---|
 | Windows 版（C#、.NET 10、WinForms） | `windows/Takomic.Host` | `dotnet publish windows/Takomic.Host -c Release -r win-x64 --self-contained -p:PublishSingleFile=true` |
 | iOS 版（Swift、SwiftUI、SceneKit） | `ios` | `cd ios && xcodegen generate && open iPhoneMic.xcodeproj` |
+| 端末なしでの検査 | リポジトリのルート | Windows で `dotnet run --project tests/WindowsChecks -c Release`（音声の到着、無音、再接続、切断）と `python tests/check_windows_strings.py`（日英の表示） |
 | 通信の試験 | `tests/fake_phone.py` | 動いている Windows 版に対してスマホのふりをする（登録、送信、乗っ取り、鍵の不一致、音の到着など） |
-| たこ焼きの立体とアイコン | `tools/` | Blender 4.5 で `tools/blender_takoyaki.py`、続けて `tools/export_takoyaki_model.py` と `tools/compose_takoyaki.py` |
+| たこ焼きの立体とアイコン | `tools/` | Blender 4.5 で `tools/blender_takoyaki.py`、続けて `tools/export_takoyaki_model.py`。アイコンは `design/blender2` の画像から `tools/compose_takoyaki.py` → `tools/export_takoyaki_assets.py`。トレイ用は `tools/make_tray_icons.py` |
 | ウェブページ | `pages/` | GitHub Pages。push すると `.github/workflows/pages.yml` が公開する |
 
 `legacy/` は最初の試作（Safari＋Tailscale＋Python）で、今は保守していません。`windows/` に変更を push するたびに、GitHub Actions が Windows 版の exe を作ります。
